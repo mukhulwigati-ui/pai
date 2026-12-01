@@ -12855,12 +12855,14 @@ export namespace Prisma {
     id: number | null
     teacherId: number | null
     subjectId: number | null
+    jilid: number | null
   }
 
   export type AssignmentSumAggregateOutputType = {
     id: number | null
     teacherId: number | null
     subjectId: number | null
+    jilid: number | null
   }
 
   export type AssignmentMinAggregateOutputType = {
@@ -12868,6 +12870,7 @@ export namespace Prisma {
     teacherId: number | null
     subjectId: number | null
     className: string | null
+    jilid: number | null
     academicYear: string | null
   }
 
@@ -12876,6 +12879,7 @@ export namespace Prisma {
     teacherId: number | null
     subjectId: number | null
     className: string | null
+    jilid: number | null
     academicYear: string | null
   }
 
@@ -12884,6 +12888,7 @@ export namespace Prisma {
     teacherId: number
     subjectId: number
     className: number
+    jilid: number
     academicYear: number
     _all: number
   }
@@ -12893,12 +12898,14 @@ export namespace Prisma {
     id?: true
     teacherId?: true
     subjectId?: true
+    jilid?: true
   }
 
   export type AssignmentSumAggregateInputType = {
     id?: true
     teacherId?: true
     subjectId?: true
+    jilid?: true
   }
 
   export type AssignmentMinAggregateInputType = {
@@ -12906,6 +12913,7 @@ export namespace Prisma {
     teacherId?: true
     subjectId?: true
     className?: true
+    jilid?: true
     academicYear?: true
   }
 
@@ -12914,6 +12922,7 @@ export namespace Prisma {
     teacherId?: true
     subjectId?: true
     className?: true
+    jilid?: true
     academicYear?: true
   }
 
@@ -12922,6 +12931,7 @@ export namespace Prisma {
     teacherId?: true
     subjectId?: true
     className?: true
+    jilid?: true
     academicYear?: true
     _all?: true
   }
@@ -13016,7 +13026,8 @@ export namespace Prisma {
     id: number
     teacherId: number
     subjectId: number
-    className: string
+    className: string | null
+    jilid: number | null
     academicYear: string
     _count: AssignmentCountAggregateOutputType | null
     _avg: AssignmentAvgAggregateOutputType | null
@@ -13044,6 +13055,7 @@ export namespace Prisma {
     teacherId?: boolean
     subjectId?: boolean
     className?: boolean
+    jilid?: boolean
     academicYear?: boolean
     teacher?: boolean | TeacherDefaultArgs<ExtArgs>
     subject?: boolean | SubjectDefaultArgs<ExtArgs>
@@ -13054,6 +13066,7 @@ export namespace Prisma {
     teacherId?: boolean
     subjectId?: boolean
     className?: boolean
+    jilid?: boolean
     academicYear?: boolean
     teacher?: boolean | TeacherDefaultArgs<ExtArgs>
     subject?: boolean | SubjectDefaultArgs<ExtArgs>
@@ -13064,6 +13077,7 @@ export namespace Prisma {
     teacherId?: boolean
     subjectId?: boolean
     className?: boolean
+    jilid?: boolean
     academicYear?: boolean
     teacher?: boolean | TeacherDefaultArgs<ExtArgs>
     subject?: boolean | SubjectDefaultArgs<ExtArgs>
@@ -13074,10 +13088,11 @@ export namespace Prisma {
     teacherId?: boolean
     subjectId?: boolean
     className?: boolean
+    jilid?: boolean
     academicYear?: boolean
   }
 
-  export type AssignmentOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "teacherId" | "subjectId" | "className" | "academicYear", ExtArgs["result"]["assignment"]>
+  export type AssignmentOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "teacherId" | "subjectId" | "className" | "jilid" | "academicYear", ExtArgs["result"]["assignment"]>
   export type AssignmentInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     teacher?: boolean | TeacherDefaultArgs<ExtArgs>
     subject?: boolean | SubjectDefaultArgs<ExtArgs>
@@ -13101,7 +13116,8 @@ export namespace Prisma {
       id: number
       teacherId: number
       subjectId: number
-      className: string
+      className: string | null
+      jilid: number | null
       academicYear: string
     }, ExtArgs["result"]["assignment"]>
     composites: {}
@@ -13532,6 +13548,7 @@ export namespace Prisma {
     readonly teacherId: FieldRef<"Assignment", 'Int'>
     readonly subjectId: FieldRef<"Assignment", 'Int'>
     readonly className: FieldRef<"Assignment", 'String'>
+    readonly jilid: FieldRef<"Assignment", 'Int'>
     readonly academicYear: FieldRef<"Assignment", 'String'>
   }
     
@@ -20818,6 +20835,7 @@ export namespace Prisma {
     teacherId: 'teacherId',
     subjectId: 'subjectId',
     className: 'className',
+    jilid: 'jilid',
     academicYear: 'academicYear'
   };
 
@@ -21589,7 +21607,8 @@ export namespace Prisma {
     id?: IntFilter<"Assignment"> | number
     teacherId?: IntFilter<"Assignment"> | number
     subjectId?: IntFilter<"Assignment"> | number
-    className?: StringFilter<"Assignment"> | string
+    className?: StringNullableFilter<"Assignment"> | string | null
+    jilid?: IntNullableFilter<"Assignment"> | number | null
     academicYear?: StringFilter<"Assignment"> | string
     teacher?: XOR<TeacherScalarRelationFilter, TeacherWhereInput>
     subject?: XOR<SubjectScalarRelationFilter, SubjectWhereInput>
@@ -21599,7 +21618,8 @@ export namespace Prisma {
     id?: SortOrder
     teacherId?: SortOrder
     subjectId?: SortOrder
-    className?: SortOrder
+    className?: SortOrderInput | SortOrder
+    jilid?: SortOrderInput | SortOrder
     academicYear?: SortOrder
     teacher?: TeacherOrderByWithRelationInput
     subject?: SubjectOrderByWithRelationInput
@@ -21608,22 +21628,25 @@ export namespace Prisma {
   export type AssignmentWhereUniqueInput = Prisma.AtLeast<{
     id?: number
     teacherId_subjectId_className_academicYear?: AssignmentTeacherIdSubjectIdClassNameAcademicYearCompoundUniqueInput
+    teacherId_subjectId_jilid_academicYear?: AssignmentTeacherIdSubjectIdJilidAcademicYearCompoundUniqueInput
     AND?: AssignmentWhereInput | AssignmentWhereInput[]
     OR?: AssignmentWhereInput[]
     NOT?: AssignmentWhereInput | AssignmentWhereInput[]
     teacherId?: IntFilter<"Assignment"> | number
     subjectId?: IntFilter<"Assignment"> | number
-    className?: StringFilter<"Assignment"> | string
+    className?: StringNullableFilter<"Assignment"> | string | null
+    jilid?: IntNullableFilter<"Assignment"> | number | null
     academicYear?: StringFilter<"Assignment"> | string
     teacher?: XOR<TeacherScalarRelationFilter, TeacherWhereInput>
     subject?: XOR<SubjectScalarRelationFilter, SubjectWhereInput>
-  }, "id" | "teacherId_subjectId_className_academicYear">
+  }, "id" | "teacherId_subjectId_className_academicYear" | "teacherId_subjectId_jilid_academicYear">
 
   export type AssignmentOrderByWithAggregationInput = {
     id?: SortOrder
     teacherId?: SortOrder
     subjectId?: SortOrder
-    className?: SortOrder
+    className?: SortOrderInput | SortOrder
+    jilid?: SortOrderInput | SortOrder
     academicYear?: SortOrder
     _count?: AssignmentCountOrderByAggregateInput
     _avg?: AssignmentAvgOrderByAggregateInput
@@ -21639,7 +21662,8 @@ export namespace Prisma {
     id?: IntWithAggregatesFilter<"Assignment"> | number
     teacherId?: IntWithAggregatesFilter<"Assignment"> | number
     subjectId?: IntWithAggregatesFilter<"Assignment"> | number
-    className?: StringWithAggregatesFilter<"Assignment"> | string
+    className?: StringNullableWithAggregatesFilter<"Assignment"> | string | null
+    jilid?: IntNullableWithAggregatesFilter<"Assignment"> | number | null
     academicYear?: StringWithAggregatesFilter<"Assignment"> | string
   }
 
@@ -22617,7 +22641,8 @@ export namespace Prisma {
   }
 
   export type AssignmentCreateInput = {
-    className: string
+    className?: string | null
+    jilid?: number | null
     academicYear?: string
     teacher: TeacherCreateNestedOneWithoutAssignmentsInput
     subject: SubjectCreateNestedOneWithoutAssignmentsInput
@@ -22627,12 +22652,14 @@ export namespace Prisma {
     id?: number
     teacherId: number
     subjectId: number
-    className: string
+    className?: string | null
+    jilid?: number | null
     academicYear?: string
   }
 
   export type AssignmentUpdateInput = {
-    className?: StringFieldUpdateOperationsInput | string
+    className?: NullableStringFieldUpdateOperationsInput | string | null
+    jilid?: NullableIntFieldUpdateOperationsInput | number | null
     academicYear?: StringFieldUpdateOperationsInput | string
     teacher?: TeacherUpdateOneRequiredWithoutAssignmentsNestedInput
     subject?: SubjectUpdateOneRequiredWithoutAssignmentsNestedInput
@@ -22642,7 +22669,8 @@ export namespace Prisma {
     id?: IntFieldUpdateOperationsInput | number
     teacherId?: IntFieldUpdateOperationsInput | number
     subjectId?: IntFieldUpdateOperationsInput | number
-    className?: StringFieldUpdateOperationsInput | string
+    className?: NullableStringFieldUpdateOperationsInput | string | null
+    jilid?: NullableIntFieldUpdateOperationsInput | number | null
     academicYear?: StringFieldUpdateOperationsInput | string
   }
 
@@ -22650,12 +22678,14 @@ export namespace Prisma {
     id?: number
     teacherId: number
     subjectId: number
-    className: string
+    className?: string | null
+    jilid?: number | null
     academicYear?: string
   }
 
   export type AssignmentUpdateManyMutationInput = {
-    className?: StringFieldUpdateOperationsInput | string
+    className?: NullableStringFieldUpdateOperationsInput | string | null
+    jilid?: NullableIntFieldUpdateOperationsInput | number | null
     academicYear?: StringFieldUpdateOperationsInput | string
   }
 
@@ -22663,7 +22693,8 @@ export namespace Prisma {
     id?: IntFieldUpdateOperationsInput | number
     teacherId?: IntFieldUpdateOperationsInput | number
     subjectId?: IntFieldUpdateOperationsInput | number
-    className?: StringFieldUpdateOperationsInput | string
+    className?: NullableStringFieldUpdateOperationsInput | string | null
+    jilid?: NullableIntFieldUpdateOperationsInput | number | null
     academicYear?: StringFieldUpdateOperationsInput | string
   }
 
@@ -23675,11 +23706,19 @@ export namespace Prisma {
     academicYear: string
   }
 
+  export type AssignmentTeacherIdSubjectIdJilidAcademicYearCompoundUniqueInput = {
+    teacherId: number
+    subjectId: number
+    jilid: number
+    academicYear: string
+  }
+
   export type AssignmentCountOrderByAggregateInput = {
     id?: SortOrder
     teacherId?: SortOrder
     subjectId?: SortOrder
     className?: SortOrder
+    jilid?: SortOrder
     academicYear?: SortOrder
   }
 
@@ -23687,6 +23726,7 @@ export namespace Prisma {
     id?: SortOrder
     teacherId?: SortOrder
     subjectId?: SortOrder
+    jilid?: SortOrder
   }
 
   export type AssignmentMaxOrderByAggregateInput = {
@@ -23694,6 +23734,7 @@ export namespace Prisma {
     teacherId?: SortOrder
     subjectId?: SortOrder
     className?: SortOrder
+    jilid?: SortOrder
     academicYear?: SortOrder
   }
 
@@ -23702,6 +23743,7 @@ export namespace Prisma {
     teacherId?: SortOrder
     subjectId?: SortOrder
     className?: SortOrder
+    jilid?: SortOrder
     academicYear?: SortOrder
   }
 
@@ -23709,6 +23751,7 @@ export namespace Prisma {
     id?: SortOrder
     teacherId?: SortOrder
     subjectId?: SortOrder
+    jilid?: SortOrder
   }
 
   export type PersonalityCountOrderByAggregateInput = {
@@ -25084,7 +25127,8 @@ export namespace Prisma {
   }
 
   export type AssignmentCreateWithoutTeacherInput = {
-    className: string
+    className?: string | null
+    jilid?: number | null
     academicYear?: string
     subject: SubjectCreateNestedOneWithoutAssignmentsInput
   }
@@ -25092,7 +25136,8 @@ export namespace Prisma {
   export type AssignmentUncheckedCreateWithoutTeacherInput = {
     id?: number
     subjectId: number
-    className: string
+    className?: string | null
+    jilid?: number | null
     academicYear?: string
   }
 
@@ -25160,7 +25205,8 @@ export namespace Prisma {
     id?: IntFilter<"Assignment"> | number
     teacherId?: IntFilter<"Assignment"> | number
     subjectId?: IntFilter<"Assignment"> | number
-    className?: StringFilter<"Assignment"> | string
+    className?: StringNullableFilter<"Assignment"> | string | null
+    jilid?: IntNullableFilter<"Assignment"> | number | null
     academicYear?: StringFilter<"Assignment"> | string
   }
 
@@ -25194,7 +25240,8 @@ export namespace Prisma {
   }
 
   export type AssignmentCreateWithoutSubjectInput = {
-    className: string
+    className?: string | null
+    jilid?: number | null
     academicYear?: string
     teacher: TeacherCreateNestedOneWithoutAssignmentsInput
   }
@@ -25202,7 +25249,8 @@ export namespace Prisma {
   export type AssignmentUncheckedCreateWithoutSubjectInput = {
     id?: number
     teacherId: number
-    className: string
+    className?: string | null
+    jilid?: number | null
     academicYear?: string
   }
 
@@ -26805,7 +26853,8 @@ export namespace Prisma {
   export type AssignmentCreateManyTeacherInput = {
     id?: number
     subjectId: number
-    className: string
+    className?: string | null
+    jilid?: number | null
     academicYear?: string
   }
 
@@ -26819,7 +26868,8 @@ export namespace Prisma {
   }
 
   export type AssignmentUpdateWithoutTeacherInput = {
-    className?: StringFieldUpdateOperationsInput | string
+    className?: NullableStringFieldUpdateOperationsInput | string | null
+    jilid?: NullableIntFieldUpdateOperationsInput | number | null
     academicYear?: StringFieldUpdateOperationsInput | string
     subject?: SubjectUpdateOneRequiredWithoutAssignmentsNestedInput
   }
@@ -26827,14 +26877,16 @@ export namespace Prisma {
   export type AssignmentUncheckedUpdateWithoutTeacherInput = {
     id?: IntFieldUpdateOperationsInput | number
     subjectId?: IntFieldUpdateOperationsInput | number
-    className?: StringFieldUpdateOperationsInput | string
+    className?: NullableStringFieldUpdateOperationsInput | string | null
+    jilid?: NullableIntFieldUpdateOperationsInput | number | null
     academicYear?: StringFieldUpdateOperationsInput | string
   }
 
   export type AssignmentUncheckedUpdateManyWithoutTeacherInput = {
     id?: IntFieldUpdateOperationsInput | number
     subjectId?: IntFieldUpdateOperationsInput | number
-    className?: StringFieldUpdateOperationsInput | string
+    className?: NullableStringFieldUpdateOperationsInput | string | null
+    jilid?: NullableIntFieldUpdateOperationsInput | number | null
     academicYear?: StringFieldUpdateOperationsInput | string
   }
 
@@ -26871,7 +26923,8 @@ export namespace Prisma {
   export type AssignmentCreateManySubjectInput = {
     id?: number
     teacherId: number
-    className: string
+    className?: string | null
+    jilid?: number | null
     academicYear?: string
   }
 
@@ -26884,7 +26937,8 @@ export namespace Prisma {
   }
 
   export type AssignmentUpdateWithoutSubjectInput = {
-    className?: StringFieldUpdateOperationsInput | string
+    className?: NullableStringFieldUpdateOperationsInput | string | null
+    jilid?: NullableIntFieldUpdateOperationsInput | number | null
     academicYear?: StringFieldUpdateOperationsInput | string
     teacher?: TeacherUpdateOneRequiredWithoutAssignmentsNestedInput
   }
@@ -26892,14 +26946,16 @@ export namespace Prisma {
   export type AssignmentUncheckedUpdateWithoutSubjectInput = {
     id?: IntFieldUpdateOperationsInput | number
     teacherId?: IntFieldUpdateOperationsInput | number
-    className?: StringFieldUpdateOperationsInput | string
+    className?: NullableStringFieldUpdateOperationsInput | string | null
+    jilid?: NullableIntFieldUpdateOperationsInput | number | null
     academicYear?: StringFieldUpdateOperationsInput | string
   }
 
   export type AssignmentUncheckedUpdateManyWithoutSubjectInput = {
     id?: IntFieldUpdateOperationsInput | number
     teacherId?: IntFieldUpdateOperationsInput | number
-    className?: StringFieldUpdateOperationsInput | string
+    className?: NullableStringFieldUpdateOperationsInput | string | null
+    jilid?: NullableIntFieldUpdateOperationsInput | number | null
     academicYear?: StringFieldUpdateOperationsInput | string
   }
 

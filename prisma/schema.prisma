@@ -1,3 +1,4 @@
+
 generator client {
   provider = "prisma-client-js"
   output   = "../generated/prisma"
@@ -19,7 +20,7 @@ model Teacher {
   status          String  @default("Aktif")
 
   assignments Assignment[]
-  halaqahs Halaqah[]
+  halaqahs    Halaqah[]
 }
 
 model Subject {
@@ -42,8 +43,8 @@ model CP {
   grade       Int    @default(7)
   semester    Int    @default(1)
 
-  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
-  tps     TP[]
+  subject  Subject    @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  tps      TP[]
   halaqahs Halaqah[]
 
   @@index([subjectId])
@@ -74,12 +75,12 @@ model Student {
   address    String?
   status     String  @default("Aktif")
 
-  assessments  Assessment[]
-  attendances  Attendance[]
-  homeroomNote HomeroomNote?
-  personality  Personality?
-  tahfidzs     Tahfidz[]
-  promotions   StudentPromotion[]
+  assessments    Assessment[]
+  attendances    Attendance[]
+  homeroomNote   HomeroomNote?
+  personality    Personality?
+  tahfidzs       Tahfidz[]
+  promotions     StudentPromotion[]
   halaqahMembers HalaqahMember[]
 
   @@index([class_name])
@@ -148,19 +149,35 @@ model ClassRoom {
 }
 
 model Assignment {
-  id           Int    @id @default(autoincrement())
+  id           Int     @id @default(autoincrement())
   teacherId    Int
   subjectId    Int
-  className    String
-  academicYear String @default("2026/2027")
+
+  // Diisi untuk mata pelajaran reguler.
+  // Bernilai NULL untuk penugasan Tartili.
+  className    String?
+
+  // Diisi untuk mata pelajaran Tartili (1–8).
+  // Bernilai NULL untuk mata pelajaran reguler.
+  jilid        Int?
+
+  academicYear String  @default("2026/2027")
 
   teacher Teacher @relation(fields: [teacherId], references: [id], onDelete: Cascade)
   subject Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
 
+  // Mencegah penugasan guru, mapel, dan kelas yang sama
+  // pada tahun ajaran yang sama.
   @@unique([teacherId, subjectId, className, academicYear])
+
+  // Mencegah penugasan guru, mapel, dan jilid yang sama
+  // pada tahun ajaran yang sama.
+  @@unique([teacherId, subjectId, jilid, academicYear])
+
   @@index([teacherId])
   @@index([subjectId])
   @@index([className])
+  @@index([jilid])
   @@index([academicYear])
 }
 
@@ -221,29 +238,34 @@ model StudentPromotion {
   @@index([status])
 }
 
-// Keanggotaan dipisahkan dari kelas sekolah. Riwayat disimpan saat pindah kelompok.
+// Halaqah merupakan kelompok pembelajaran tersendiri,
+// terpisah dari kelas sekolah.
 model Halaqah {
-  id Int @id @default(autoincrement())
-  name String
-  jilid Int
+  id           Int     @id @default(autoincrement())
+  name         String
+  jilid        Int
   academicYear String
-  semester Int
-  teacherId Int?
-  active Boolean @default(true)
-  teacher Teacher? @relation(fields: [teacherId], references: [id])
-  cps CP[]
+  semester     Int
+  teacherId    Int?
+  active       Boolean @default(true)
+
+  teacher Teacher?        @relation(fields: [teacherId], references: [id])
+  cps     CP[]
   members HalaqahMember[]
+
   @@unique([name, academicYear, semester])
 }
 
 model HalaqahMember {
-  id Int @id @default(autoincrement())
+  id        Int       @id @default(autoincrement())
   halaqahId Int
   studentId Int
-  joinedAt DateTime @default(now())
-  leftAt DateTime?
+  joinedAt  DateTime  @default(now())
+  leftAt    DateTime?
+
   halaqah Halaqah @relation(fields: [halaqahId], references: [id])
   student Student @relation(fields: [studentId], references: [id])
+
   @@index([studentId, leftAt])
   @@index([halaqahId, leftAt])
 }

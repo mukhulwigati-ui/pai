@@ -205,6 +205,7 @@ exports.Prisma.AssignmentScalarFieldEnum = {
   teacherId: 'teacherId',
   subjectId: 'subjectId',
   className: 'className',
+  jilid: 'jilid',
   academicYear: 'academicYear'
 };
 
