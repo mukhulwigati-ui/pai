@@ -10,18 +10,13 @@ import {
 } from 'react';
 
 import {
-  ArrowLeft,
   BookOpen,
-  BookOpenCheck,
-  CheckCircle2,
   ChevronDown,
-  FileText,
-  GraduationCap,
+  Info,
   Layers3,
   Loader2,
   Plus,
   Save,
-  School,
   Sparkles,
   Trash2,
 } from 'lucide-react';
@@ -1135,13 +1130,234 @@ export default function CurriculumPage() {
               {cp.tps?.length ? <ol className="divide-y border-t">{cp.tps.map((tp, tpIndex) => <li key={tp.id} className="flex gap-3 py-3"><span className="w-7 shrink-0 text-[#646970]">{tpIndex + 1}.</span><span className="leading-relaxed">{tp.description}</span></li>)}</ol> : <p className="text-[#646970]">Tujuan pembelajaran belum ditambahkan.</p>}
             </article>)}
           </section>
-          <details className="border border-[#c3c4c7] bg-white p-5">
-            <summary className="cursor-pointer font-semibold">Pengaturan Materi — tambah atau hapus CP/TP</summary>
-            <div className="mt-4 space-y-5">
-              <p className="text-sm text-[#646970]">Bagian ini untuk mengubah materi. Pengisian nilai dilakukan melalui Input Asesmen.</p>
-              {tahfidz && <section className="space-y-3 border bg-[#f6f7f7] p-4"><h3 className="font-semibold">Target hafalan sekolah</h3><p>Kelas 1–3: Juz 30 mulai An-Naba’. Kelas 4–5: Juz 29. Kelas 6: murajaah kedua juz.</p><button type="button" disabled={disabled} onClick={() => void prepareTahfidzTargets()} className="rounded-sm bg-[#2271b1] px-4 py-2 text-white disabled:opacity-50">{preparingTahfidz ? 'Menyiapkan...' : 'Siapkan Target Hafalan Kelas 1–6'}</button>{targetMessage && <p role="status">{targetMessage}</p>}</section>}
-              <form onSubmit={handleSaveCP} className="space-y-3 border p-4"><h3 className="font-semibold">Tambah Capaian Pembelajaran (CP)</h3><p className="text-sm">{selectedSubject.name} • {selectedGradeLabel} • {selectedSemester === 1 ? 'Ganjil' : 'Genap'}</p><textarea aria-label="Deskripsi CP" required maxLength={5000} disabled={disabled} rows={3} value={cpDesc} onChange={event => setCpDesc(event.target.value)} className={control} placeholder="Tuliskan capaian pembelajaran" /><button disabled={disabled || !cpDesc.trim()} className="rounded-sm bg-[#2271b1] px-4 py-2 text-white disabled:opacity-50">Simpan CP</button></form>
-              {currentSubjectCPs.map(cp => <details key={cp.id} className="border p-4"><summary className="cursor-pointer font-semibold">Kelola {cp.code}</summary><div className="mt-3 space-y-3"><p>{cp.description}</p><button type="button" disabled={disabled} onClick={() => void handleDelete(cp.id, 'CP')} className="text-sm text-red-700 underline">Hapus CP</button><ul className="divide-y">{cp.tps?.map(tp => <li key={tp.id} className="flex items-start justify-between gap-3 py-2"><span>{tp.description}</span><button type="button" disabled={disabled} onClick={() => void handleDelete(tp.id, 'TP')} className="shrink-0 text-sm text-red-700 underline">Hapus TP</button></li>)}</ul><button type="button" disabled={disabled} onClick={() => { setActiveCpIdForTp(cp.id); setTpDesc(''); }} className="text-[#2271b1] underline">Tambah {tahfidz ? 'Target Surah (TP)' : 'Tujuan Pembelajaran (TP)'}</button>{activeCpIdForTp === cp.id && <form onSubmit={event => { event.preventDefault(); void handleSaveTP(cp.id); }} className="space-y-2"><textarea aria-label="Deskripsi TP" required maxLength={2000} disabled={disabled} rows={3} className={control} value={tpDesc} onChange={event => setTpDesc(event.target.value)} placeholder="Tuliskan tujuan pembelajaran" /><button disabled={disabled || !tpDesc.trim()} className="rounded-sm bg-[#2271b1] px-4 py-2 text-white disabled:opacity-50">Simpan TP</button></form>}</div></details>)}
+          <details className="group overflow-hidden rounded-xl border-2 border-amber-300 bg-amber-50 shadow-sm">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 bg-amber-100 px-5 py-4 transition hover:bg-amber-200/80 [&::-webkit-details-marker]:hidden">
+              <span className="flex min-w-0 items-center gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-amber-500 text-white shadow-sm">
+                  <Layers3 size={21} />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-bold text-amber-950 sm:text-base">
+                    Pengaturan Materi — Tambah atau Hapus CP/TP
+                  </span>
+                  <span className="mt-1 block text-xs font-normal leading-relaxed text-amber-800">
+                    Area khusus untuk mengelola Capaian Pembelajaran dan Tujuan Pembelajaran.
+                  </span>
+                </span>
+              </span>
+              <span className="flex shrink-0 items-center gap-2">
+                <span className="hidden rounded-full border border-amber-400 bg-white/70 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-amber-800 sm:inline-flex">
+                  Pengelolaan Materi
+                </span>
+                <ChevronDown size={19} className="text-amber-800 transition-transform group-open:rotate-180" />
+              </span>
+            </summary>
+
+            <div className="space-y-5 border-t border-amber-300 bg-amber-50/70 p-4 sm:p-5">
+              <div className="flex items-start gap-3 rounded-lg border border-amber-200 bg-white p-3.5">
+                <Info className="mt-0.5 shrink-0 text-amber-600" size={18} />
+                <div>
+                  <p className="text-sm font-semibold text-amber-950">Perhatian: Pengaturan ini mengubah materi penilaian.</p>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                    Gunakan bagian ini untuk menambah atau menghapus CP dan TP. Untuk memasukkan nilai siswa, silakan kembali ke halaman <strong>Input Asesmen</strong>.
+                  </p>
+                </div>
+              </div>
+
+              {tahfidz && (
+                <section className="space-y-3 rounded-lg border border-violet-200 bg-violet-50 p-4">
+                  <div className="flex items-center gap-2">
+                    <Sparkles size={18} className="text-violet-700" />
+                    <h3 className="font-semibold text-violet-950">Target Hafalan Sekolah</h3>
+                  </div>
+                  <p className="text-sm leading-relaxed text-violet-900">
+                    Kelas 1–3: Juz 30 mulai An-Naba’. Kelas 4–5: Juz 29. Kelas 6: murajaah kedua juz.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => void prepareTahfidzTargets()}
+                    className="inline-flex items-center gap-2 rounded-md bg-violet-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {preparingTahfidz && <Loader2 size={16} className="animate-spin" />}
+                    {preparingTahfidz ? 'Menyiapkan...' : 'Siapkan Target Hafalan Kelas 1–6'}
+                  </button>
+                  {targetMessage && <p role="status" className="rounded-md bg-white p-3 text-sm text-violet-900">{targetMessage}</p>}
+                </section>
+              )}
+
+              <form onSubmit={handleSaveCP} className="space-y-3 rounded-lg border border-sky-200 bg-white p-4 shadow-sm">
+                <div className="flex items-center gap-2">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-md bg-sky-100 text-sky-700">
+                    <Plus size={17} />
+                  </span>
+                  <div>
+                    <h3 className="font-bold text-sky-950">Tambah Capaian Pembelajaran (CP)</h3>
+                    <p className="text-xs text-slate-500">Buat capaian pembelajaran untuk pilihan materi aktif.</p>
+                  </div>
+                </div>
+                <div className="rounded-md bg-sky-50 px-3 py-2 text-xs font-medium text-sky-900">
+                  {selectedSubject.name} • {selectedGradeLabel} • Semester {selectedSemester === 1 ? 'Ganjil' : 'Genap'}
+                </div>
+                <textarea
+                  aria-label="Deskripsi CP"
+                  required
+                  maxLength={5000}
+                  disabled={disabled}
+                  rows={3}
+                  value={cpDesc}
+                  onChange={event => setCpDesc(event.target.value)}
+                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-sky-500 focus:ring-2 focus:ring-sky-100 disabled:opacity-50"
+                  placeholder="Tuliskan capaian pembelajaran"
+                />
+                <button
+                  disabled={disabled || !cpDesc.trim()}
+                  className="inline-flex items-center gap-2 rounded-md bg-sky-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-sky-800 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Save size={16} />
+                  Simpan CP
+                </button>
+              </form>
+
+              <section className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-bold text-slate-800">Kelola CP dan TP yang sudah dibuat</h3>
+                  <span className="rounded-full bg-amber-200 px-2.5 py-1 text-xs font-semibold text-amber-900">
+                    {currentSubjectCPs.length} CP
+                  </span>
+                </div>
+
+                {currentSubjectCPs.length === 0 ? (
+                  <div className="rounded-lg border border-dashed border-amber-300 bg-white px-4 py-6 text-center">
+                    <BookOpen size={24} className="mx-auto mb-2 text-amber-500" />
+                    <p className="text-sm font-semibold text-slate-700">Belum ada CP untuk pilihan ini.</p>
+                    <p className="mt-1 text-xs text-slate-500">Tambahkan CP melalui formulir di atas.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {currentSubjectCPs.map((cp, cpIndex) => (
+                      <details key={cp.id} className="group/cp overflow-hidden rounded-lg border border-amber-200 bg-white shadow-sm">
+                        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 bg-amber-100/70 px-4 py-3 hover:bg-amber-100 [&::-webkit-details-marker]:hidden">
+                          <span className="min-w-0">
+                            <span className="block text-sm font-bold text-amber-950">
+                              CP {cpIndex + 1} — {cp.code}
+                            </span>
+                            <span className="mt-0.5 block truncate text-xs font-normal text-slate-600">
+                              {cp.description}
+                            </span>
+                          </span>
+                          <ChevronDown size={17} className="shrink-0 text-amber-800 transition-transform group-open/cp:rotate-180" />
+                        </summary>
+
+                        <div className="space-y-3 border-t border-amber-100 p-4">
+                          <p className="text-sm leading-relaxed text-slate-700">{cp.description}</p>
+
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-slate-500">
+                              {cp.tps?.length ?? 0} {tahfidz ? 'target surah' : 'TP'}
+                            </span>
+                            <button
+                              type="button"
+                              disabled={disabled}
+                              onClick={() => void handleDelete(cp.id, 'CP')}
+                              className="inline-flex items-center gap-1.5 rounded-md border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50"
+                            >
+                              <Trash2 size={14} />
+                              Hapus CP
+                            </button>
+                          </div>
+
+                          <div className="rounded-md border border-slate-200 bg-slate-50 p-3">
+                            <h4 className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-600">
+                              {tahfidz ? 'Daftar Target Surah (TP)' : 'Daftar Tujuan Pembelajaran (TP)'}
+                            </h4>
+                            {cp.tps?.length ? (
+                              <ul className="divide-y divide-slate-200">
+                                {cp.tps.map((tp, tpIndex) => (
+                                  <li key={tp.id} className="flex items-start justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+                                    <span className="flex min-w-0 gap-2 text-sm leading-relaxed text-slate-700">
+                                      <span className="shrink-0 font-semibold text-slate-400">{tpIndex + 1}.</span>
+                                      <span>{tp.description}</span>
+                                    </span>
+                                    <button
+                                      type="button"
+                                      disabled={disabled}
+                                      onClick={() => void handleDelete(tp.id, 'TP')}
+                                      className="shrink-0 rounded px-2 py-1 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
+                                    >
+                                      Hapus TP
+                                    </button>
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : (
+                              <p className="text-xs text-slate-500">Belum ada TP. Tambahkan tujuan pembelajaran di bawah.</p>
+                            )}
+                          </div>
+
+                          <button
+                            type="button"
+                            disabled={disabled}
+                            onClick={() => {
+                              setActiveCpIdForTp(cp.id);
+                              setTpDesc('');
+                            }}
+                            className="inline-flex items-center gap-2 rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+                          >
+                            <Plus size={15} />
+                            Tambah {tahfidz ? 'Target Surah (TP)' : 'Tujuan Pembelajaran (TP)'}
+                          </button>
+
+                          {activeCpIdForTp === cp.id && (
+                            <form
+                              onSubmit={event => {
+                                event.preventDefault();
+                                void handleSaveTP(cp.id);
+                              }}
+                              className="space-y-3 rounded-md border border-emerald-200 bg-emerald-50/70 p-3"
+                            >
+                              <h4 className="text-sm font-bold text-emerald-950">
+                                Form Tambah {tahfidz ? 'Target Surah' : 'Tujuan Pembelajaran'}
+                              </h4>
+                              <textarea
+                                aria-label="Deskripsi TP"
+                                required
+                                maxLength={2000}
+                                disabled={disabled}
+                                rows={3}
+                                className="w-full rounded-md border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 disabled:opacity-50"
+                                value={tpDesc}
+                                onChange={event => setTpDesc(event.target.value)}
+                                placeholder="Tuliskan tujuan pembelajaran"
+                              />
+                              <div className="flex flex-wrap gap-2">
+                                <button
+                                  disabled={disabled || !tpDesc.trim()}
+                                  className="inline-flex items-center gap-2 rounded-md bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                  <Save size={15} />
+                                  Simpan TP
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={disabled}
+                                  onClick={() => {
+                                    setActiveCpIdForTp(null);
+                                    setTpDesc('');
+                                  }}
+                                  className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                                >
+                                  Batal
+                                </button>
+                              </div>
+                            </form>
+                          )}
+                        </div>
+                      </details>
+                    ))}
+                  </div>
+                )}
+              </section>
             </div>
           </details>
         </>}
