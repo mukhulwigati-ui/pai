@@ -7,55 +7,79 @@ export const runtime = 'nodejs';
 export const revalidate = 0;
 
 /* ============================================================
-   KONFIGURASI
+   KONFIGURASI KURIKULUM SD
 ============================================================ */
 
 const SCHOOL_LEVEL = 'SD';
 
-const VALID_GRADES = [
-  1,
-  2,
-  3,
-  4,
-  5,
-  6,
-];
+const VALID_GRADES = [1, 2, 3, 4, 5, 6];
+const VALID_SEMESTERS = [1, 2];
 
-const VALID_SEMESTERS = [
-  1,
-  2,
-];
+const MIN_TARTILI_JILID = 1;
+const MAX_TARTILI_JILID = 8;
 
-const MAX_CP_DESCRIPTION_LENGTH =
-  5000;
-
-const MAX_TP_DESCRIPTION_LENGTH =
-  2000;
+const MAX_CP_DESCRIPTION_LENGTH = 5000;
+const MAX_TP_DESCRIPTION_LENGTH = 2000;
 
 /* ============================================================
-   HELPERS
+   RESPONSE
 ============================================================ */
 
-function normalizeDescription(
-  value: unknown
-): string {
-  if (
-    typeof value !==
-    'string'
-  ) {
+function errorResponse(message: string, status = 400) {
+  return NextResponse.json(
+    {
+      success: false,
+      message,
+    },
+    { status }
+  );
+}
+
+function successResponse(
+  message: string,
+  data?: unknown,
+  status = 200
+) {
+  return NextResponse.json(
+    {
+      success: true,
+      message,
+      ...(data !== undefined ? { data } : {}),
+    },
+    { status }
+  );
+}
+
+/* ============================================================
+   VALIDATION HELPERS
+============================================================ */
+
+function normalizeDescription(value: unknown): string {
+  if (typeof value !== 'string') {
     return '';
   }
 
+  // Pertahankan baris baru agar paragraf tidak menyatu.
   return value
-    .trim()
-    .replace(/\s+/g, ' ');
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map(line => line.replace(/[ \t]+/g, ' ').trim())
+    .join('\n')
+    .trim();
 }
 
-function toPositiveInteger(
-  value: unknown
-): number | null {
-  if (typeof value !== 'number' && typeof value !== 'string') return null;
-  if (typeof value === 'string' && !/^[1-9]\d*$/.test(value)) return null;
+function toPositiveInteger(value: unknown): number | null {
+  if (typeof value !== 'number' && typeof value !== 'string') {
+    return null;
+  }
+
+  if (
+    typeof value === 'string' &&
+    !/^[1-9]\d*$/.test(value.trim())
+  ) {
+    return null;
+  }
+
   const numberValue = Number(value);
 
   if (
@@ -68,48 +92,91 @@ function toPositiveInteger(
   return numberValue;
 }
 
-function errorResponse(
-  message: string,
-  status = 400
-) {
-  return NextResponse.json(
-    {
-      success: false,
-      message,
-    },
-    {
-      status,
-    }
+function isObject(value: unknown): value is Record<string, unknown> {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value)
   );
 }
 
-// CP.grade dipakai sebagai tingkat jilid khusus Tartili; kelas siswa tetap utuh.
-function isTartili(name: string) {
+function isTartili(name: string): boolean {
   return name.trim().toLowerCase() === 'tartili';
 }
 
-function sdCpScope() {
+function getAction(value: unknown): string {
+  return String(value ?? '').trim().toUpperCase();
+}
+
+function getType(value: unknown): string {
+  return String(value ?? '').trim().toUpperCase();
+}
+
+/* ============================================================
+   LABEL TARTILI
+============================================================ */
+
+function getTartiliLabel(jilid: number): string {
+  if (jilid === 7) {
+    return 'Gharib';
+  }
+
+  if (jilid === 8) {
+    return 'Tahsin';
+  }
+
+  return `Jilid ${jilid}`;
+}
+
+/* ============================================================
+   FORMAT CP
+============================================================ */
+
+function formatCP<T extends {
+  subject: {
+    name: string;
+  };
+  grade: number;
+}>(cp: T) {
+  const tartili = isTartili(cp.subject.name);
+
   return {
-    subject: { level: SCHOOL_LEVEL },
-    semester: { in: VALID_SEMESTERS },
-    OR: [
-      {
-        subject: { name: { equals: 'Tartili', mode: 'insensitive' as const } },
-        grade: { gte: 1, lte: 20 },
-      },
-      {
-        NOT: { subject: { name: { equals: 'Tartili', mode: 'insensitive' as const } } },
-        grade: { in: VALID_GRADES },
-      },
-    ],
+    ...cp,
+    grouping: tartili ? 'JILID' : 'KELAS',
+    jilid: tartili ? cp.grade : null,
+    jilidLabel: tartili
+      ? getTartiliLabel(cp.grade)
+      : null,
   };
 }
 
-function databaseError(error: unknown) {
-  const code = (error as { code?: string } | null)?.code;
-  if (code === 'P2021' || code === 'P2022') {
-    return errorResponse('Struktur database kurikulum/halaqah belum sesuai. Periksa log server dan terapkan perubahan tabel yang diperlukan.', 503);
+/* ============================================================
+   ERROR DATABASE
+============================================================ */
+
+function getErrorCode(error: unknown): string | null {
+  if (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    typeof error.code === 'string'
+  ) {
+    return error.code;
   }
+
+  return null;
+}
+
+function databaseError(error: unknown) {
+  const code = getErrorCode(error);
+
+  if (code === 'P2021' || code === 'P2022') {
+    return errorResponse(
+      'Struktur database kurikulum atau halaqah belum sesuai. Periksa schema Prisma dan jalankan migrasi database yang diperlukan.',
+      503
+    );
+  }
+
   return null;
 }
 
@@ -117,43 +184,72 @@ function databaseError(error: unknown) {
    CREATE SUBJECT CODE
 ============================================================ */
 
-/**
- * Membuat singkatan kode mata pelajaran.
- *
- * Contoh:
- *
- * Bahasa Arab
- * -> BAH
- *
- * Fikih
- * -> FIK
- *
- * Tahfidz Al Qur'an
- * -> TAH
- */
-function createSubjectCode(
-  subjectName: string
-) {
-  const cleanName =
-    subjectName
-      .normalize('NFD')
-      .replace(
-        /[\u0300-\u036f]/g,
-        ''
-      )
-      .replace(
-        /[^a-zA-Z0-9]/g,
-        ''
-      )
-      .toUpperCase();
+function createSubjectCode(subjectName: string): string {
+  const cleanName = subjectName
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-zA-Z0-9]/g, '')
+    .toUpperCase();
 
-  return (
-    cleanName.substring(
-      0,
-      3
-    ) ||
-    'MPL'
-  );
+  return cleanName.substring(0, 3) || 'MPL';
+}
+
+/* ============================================================
+   SCOPE CP KHUSUS SD
+============================================================ */
+
+/**
+ * ATURAN:
+ *
+ * Mata pelajaran biasa:
+ * Kelas 1 sampai 6.
+ *
+ * Tartili:
+ * Jilid 1 sampai 8 saja.
+ *
+ * Jilid 7 = Gharib.
+ * Jilid 8 = Tahsin.
+ * Jilid 9 sampai 20 tidak digunakan.
+ */
+function sdCpScope() {
+  return {
+    subject: {
+      level: SCHOOL_LEVEL,
+    },
+
+    semester: {
+      in: VALID_SEMESTERS,
+    },
+
+    OR: [
+      {
+        subject: {
+          name: {
+            equals: 'Tartili',
+            mode: 'insensitive' as const,
+          },
+        },
+        grade: {
+          gte: MIN_TARTILI_JILID,
+          lte: MAX_TARTILI_JILID,
+        },
+      },
+
+      {
+        NOT: {
+          subject: {
+            name: {
+              equals: 'Tartili',
+              mode: 'insensitive' as const,
+            },
+          },
+        },
+        grade: {
+          in: VALID_GRADES,
+        },
+      },
+    ],
+  };
 }
 
 /* ============================================================
@@ -165,6 +261,12 @@ function createSubjectCode(
  *
  * CP-FIK-K1-S1-01
  * CP-FIK-K1-S1-02
+ *
+ * Tartili:
+ *
+ * CP-TAR-J1-S1-01
+ * CP-TAR-J7-S1-01
+ * CP-TAR-J8-S1-01
  */
 async function generateCPCode(
   subjectId: number,
@@ -172,64 +274,45 @@ async function generateCPCode(
   grade: number,
   semester: number,
   tartili = false
-) {
-  const prefix = `CP-${subjectCode}-${tartili ? 'J' : 'K'}${grade}-S${semester}-`;
+): Promise<string> {
+  const prefix =
+    `CP-${subjectCode}-${tartili ? 'J' : 'K'}${grade}-S${semester}-`;
 
-  const existingCPs =
-    await prisma.cP.findMany({
-      where: {
-        subjectId,
-        grade,
-        semester,
-
-        code: {
-          startsWith:
-            prefix,
-        },
+  const existingCPs = await prisma.cP.findMany({
+    where: {
+      subjectId,
+      grade,
+      semester,
+      code: {
+        startsWith: prefix,
       },
+    },
 
-      select: {
-        code: true,
-      },
-    });
+    select: {
+      code: true,
+    },
+  });
 
-  let highestSequence =
-    0;
+  let highestSequence = 0;
 
-  for (
-    const cp of existingCPs
-  ) {
-    const sequenceString =
-      cp.code.slice(
-        prefix.length
-      );
+  for (const cp of existingCPs) {
+    const sequenceString = cp.code.slice(prefix.length);
 
-    const sequence =
-      Number(
-        sequenceString
-      );
+    if (!/^\d+$/.test(sequenceString)) {
+      continue;
+    }
+
+    const sequence = Number(sequenceString);
 
     if (
-      Number.isInteger(
-        sequence
-      ) &&
-      sequence >
-        highestSequence
+      Number.isSafeInteger(sequence) &&
+      sequence > highestSequence
     ) {
-      highestSequence =
-        sequence;
+      highestSequence = sequence;
     }
   }
 
-  const nextSequence =
-    highestSequence + 1;
-
-  return `${prefix}${String(
-    nextSequence
-  ).padStart(
-    2,
-    '0'
-  )}`;
+  return `${prefix}${String(highestSequence + 1).padStart(2, '0')}`;
 }
 
 /* ============================================================
@@ -245,330 +328,220 @@ async function generateCPCode(
 async function generateTPCode(
   cpId: number,
   parentCPCode: string
-) {
-  const prefix =
-    `TP-${parentCPCode}-`;
+): Promise<string> {
+  const prefix = `TP-${parentCPCode}-`;
 
-  const existingTPs =
-    await prisma.tP.findMany({
-      where: {
-        cpId,
-
-        code: {
-          startsWith:
-            prefix,
-        },
+  const existingTPs = await prisma.tP.findMany({
+    where: {
+      cpId,
+      code: {
+        startsWith: prefix,
       },
+    },
 
-      select: {
-        code: true,
-      },
-    });
+    select: {
+      code: true,
+    },
+  });
 
-  let highestSequence =
-    0;
+  let highestSequence = 0;
 
-  for (
-    const tp of existingTPs
-  ) {
-    const sequenceString =
-      tp.code.slice(
-        prefix.length
-      );
+  for (const tp of existingTPs) {
+    const sequenceString = tp.code.slice(prefix.length);
 
-    const sequence =
-      Number(
-        sequenceString
-      );
+    if (!/^\d+$/.test(sequenceString)) {
+      continue;
+    }
+
+    const sequence = Number(sequenceString);
 
     if (
-      Number.isInteger(
-        sequence
-      ) &&
-      sequence >
-        highestSequence
+      Number.isSafeInteger(sequence) &&
+      sequence > highestSequence
     ) {
-      highestSequence =
-        sequence;
+      highestSequence = sequence;
     }
   }
 
-  const nextSequence =
-    highestSequence + 1;
-
-  return `${prefix}${String(
-    nextSequence
-  ).padStart(
-    2,
-    '0'
-  )}`;
+  return `${prefix}${String(highestSequence + 1).padStart(2, '0')}`;
 }
 
 /* ============================================================
-   HELPER: AMBIL CP SD
+   FIND CP KHUSUS SD
 ============================================================ */
 
-async function findSdCP(
-  cpId: number
-) {
+async function findSdCP(cpId: number) {
   return prisma.cP.findFirst({
     where: {
-      id:
-        cpId,
-
+      id: cpId,
       ...sdCpScope(),
     },
 
     include: {
       subject: true,
-      tps: true,
+
+      tps: {
+        orderBy: {
+          id: 'asc',
+        },
+      },
     },
   });
 }
 
 /* ============================================================
    GET /api/curriculum
-
-   AMBIL SELURUH CP + TP
-   KHUSUS JENJANG SD
-   HANYA ADMIN
 ============================================================ */
 
 export async function GET() {
   try {
-    /* --------------------------------------------------------
-       AUTH
-    -------------------------------------------------------- */
-
-    const auth =
-      await requireAdmin();
+    const auth = await requireAdmin();
 
     if (!auth.authorized) {
       return NextResponse.json(
         {
           success: false,
-          message:
-            auth.message,
+          message: auth.message,
         },
         {
-          status:
-            auth.status,
+          status: auth.status,
         }
       );
     }
 
-    /* --------------------------------------------------------
-       QUERY
-    -------------------------------------------------------- */
+    const cps = await prisma.cP.findMany({
+      where: sdCpScope(),
 
-    const cps =
-      await prisma.cP.findMany({
-        where: {
-          ...sdCpScope(),
-        },
-
-        include: {
-          subject: {
-            select: {
-              id: true,
-              name: true,
-              level: true,
-            },
-          },
-
-          tps: {
-            orderBy: {
-              id:
-                'asc',
-            },
+      include: {
+        subject: {
+          select: {
+            id: true,
+            name: true,
+            level: true,
           },
         },
 
-        orderBy: [
-          {
-            grade:
-              'asc',
+        tps: {
+          orderBy: {
+            id: 'asc',
           },
-          {
-            semester:
-              'asc',
-          },
-          {
-            subjectId:
-              'asc',
-          },
-          {
-            id:
-              'asc',
-          },
-        ],
-      });
+        },
+      },
+
+      orderBy: [
+        { grade: 'asc' },
+        { semester: 'asc' },
+        { subjectId: 'asc' },
+        { id: 'asc' },
+      ],
+    });
 
     return NextResponse.json(
       {
         success: true,
-        total:
-          cps.length,
-        data: cps.map(cp => ({
-          ...cp,
-          grouping: isTartili(cp.subject.name) ? 'JILID' : 'KELAS',
-          jilid: isTartili(cp.subject.name) ? cp.grade : null,
-        })),
+        total: cps.length,
+        data: cps.map(cp => formatCP(cp)),
       },
-      {
-        status: 200,
-      }
+      { status: 200 }
     );
-  } catch (
-    error: unknown
-  ) {
-    console.error(
-      'GET /api/curriculum ERROR:',
-      error
-    );
+  } catch (error: unknown) {
+    console.error('GET /api/curriculum ERROR:', error);
 
     const schemaError = databaseError(error);
-    if (schemaError) return schemaError;
-    return NextResponse.json(
-      {
-        success: false,
-        message:
-          'Gagal memuat data kurikulum.',
-      },
-      {
-        status: 500,
-      }
+
+    if (schemaError) {
+      return schemaError;
+    }
+
+    return errorResponse(
+      'Gagal memuat data kurikulum.',
+      500
     );
   }
 }
 
 /* ============================================================
    POST /api/curriculum
-
-   ACTION:
-   - CREATE_CP
-   - CREATE_TP
-   - UPDATE
-   - DELETE
-
-   HANYA ADMIN
 ============================================================ */
 
-export async function POST(
-  request: Request
-) {
+export async function POST(request: Request) {
   try {
-    /* --------------------------------------------------------
-       AUTH
-    -------------------------------------------------------- */
-
-    const auth =
-      await requireAdmin();
+    /* AUTH */
+    const auth = await requireAdmin();
 
     if (!auth.authorized) {
       return NextResponse.json(
         {
           success: false,
-          message:
-            auth.message,
+          message: auth.message,
         },
         {
-          status:
-            auth.status,
+          status: auth.status,
         }
       );
     }
 
-    /* --------------------------------------------------------
-       BODY
-    -------------------------------------------------------- */
+    /* PARSE BODY */
+    let parsedBody: unknown;
 
-    let body;
-    try { body = await request.json(); }
-    catch { return errorResponse('JSON tidak valid.'); }
-    if (!body || typeof body !== 'object' || Array.isArray(body)) {
-      return errorResponse('Data permintaan harus berupa objek.');
+    try {
+      parsedBody = await request.json();
+    } catch {
+      return errorResponse('JSON tidak valid.');
     }
 
-    const action =
-      String(
-        body?.action ??
-          ''
-      )
-        .trim()
-        .toUpperCase();
+    if (!isObject(parsedBody)) {
+      return errorResponse(
+        'Data permintaan harus berupa objek.'
+      );
+    }
 
-    const type =
-      String(
-        body?.type ??
-          ''
-      )
-        .trim()
-        .toUpperCase();
+    const body = parsedBody;
+    const action = getAction(body.action);
+    const type = getType(body.type);
 
     /* ========================================================
        CREATE CP
     ======================================================== */
 
-    if (
-      action ===
-      'CREATE_CP'
-    ) {
-      const numericSubjectId =
-        toPositiveInteger(
-          body?.subjectId
-        );
+    if (action === 'CREATE_CP') {
+      const numericSubjectId = toPositiveInteger(body.subjectId);
 
-      const numericGrade =
-        toPositiveInteger(
-          body?.jilid ?? body?.grade
-        );
+      const numericGrade = toPositiveInteger(
+        body.jilid ?? body.grade
+      );
 
       const numericSemester =
-        body?.semester ===
-          undefined ||
-        body?.semester ===
-          null
+        body.semester === undefined || body.semester === null
           ? 1
-          : toPositiveInteger(
-              body.semester
-            );
+          : toPositiveInteger(body.semester);
 
-      const cleanDescription =
-        normalizeDescription(
-          body?.description
-        );
+      const cleanDescription = normalizeDescription(
+        body.description
+      );
 
-      /* ------------------------------------------------------
-         VALIDASI
-      ------------------------------------------------------ */
-
-      if (
-        !numericSubjectId
-      ) {
+      if (!numericSubjectId) {
         return errorResponse(
           'Mata pelajaran wajib dipilih.'
         );
       }
 
       if (!numericGrade) {
-        return errorResponse('Pilih tingkat kelas atau jilid yang valid.');
+        return errorResponse(
+          'Pilih tingkat kelas atau jilid yang valid.'
+        );
       }
 
       if (
         !numericSemester ||
-        !VALID_SEMESTERS.includes(
-          numericSemester
-        )
+        !VALID_SEMESTERS.includes(numericSemester)
       ) {
         return errorResponse(
           'Semester tidak valid. Pilih Semester 1 atau Semester 2.'
         );
       }
 
-      if (
-        !cleanDescription
-      ) {
+      if (!cleanDescription) {
         return errorResponse(
           'Deskripsi Capaian Pembelajaran wajib diisi.'
         );
@@ -583,26 +556,18 @@ export async function POST(
         );
       }
 
-      /* ------------------------------------------------------
-         CEK SUBJECT SD
-      ------------------------------------------------------ */
+      const subject = await prisma.subject.findFirst({
+        where: {
+          id: numericSubjectId,
+          level: SCHOOL_LEVEL,
+        },
 
-      const subject =
-        await prisma.subject.findFirst({
-          where: {
-            id:
-              numericSubjectId,
-
-            level:
-              SCHOOL_LEVEL,
-          },
-
-          select: {
-            id: true,
-            name: true,
-            level: true,
-          },
-        });
+        select: {
+          id: true,
+          name: true,
+          level: true,
+        },
+      });
 
       if (!subject) {
         return errorResponse(
@@ -612,86 +577,88 @@ export async function POST(
       }
 
       const tartili = isTartili(subject.name);
-      if (tartili ? numericGrade > 20 : !VALID_GRADES.includes(numericGrade)) {
-        return errorResponse(tartili
-          ? 'Jilid Tartili harus antara 1 sampai 20.'
-          : 'Tingkat kelas tidak valid. Pilih kelas 1 sampai 6.');
+
+      /* VALIDASI TARTILI 1–8 */
+      if (
+        tartili &&
+        (
+          numericGrade < MIN_TARTILI_JILID ||
+          numericGrade > MAX_TARTILI_JILID
+        )
+      ) {
+        return errorResponse(
+          'Jilid Tartili hanya tersedia dari jilid 1 sampai 8. Jilid 7 adalah Gharib dan jilid 8 adalah Tahsin.'
+        );
       }
+
+      /* VALIDASI KELAS BIASA 1–6 */
+      if (
+        !tartili &&
+        !VALID_GRADES.includes(numericGrade)
+      ) {
+        return errorResponse(
+          'Tingkat kelas tidak valid. Pilih kelas 1 sampai 6.'
+        );
+      }
+
+      /* JILID KHUSUS TARTILI */
       if (!tartili && body.jilid !== undefined) {
-        return errorResponse('Parameter jilid hanya digunakan untuk Tartili.');
-      }
-      if (tartili && body.jilid !== undefined && body.grade !== undefined &&
-          toPositiveInteger(body.grade) !== numericGrade) {
-        return errorResponse('Nilai grade dan jilid Tartili harus sama.');
+        return errorResponse(
+          'Parameter jilid hanya digunakan untuk mata pelajaran Tartili.'
+        );
       }
 
-      /* ------------------------------------------------------
-         GENERATE CODE
-      ------------------------------------------------------ */
-
-      const subjectCode =
-        createSubjectCode(
-          subject.name
+      if (
+        tartili &&
+        body.jilid !== undefined &&
+        body.grade !== undefined &&
+        toPositiveInteger(body.grade) !== numericGrade
+      ) {
+        return errorResponse(
+          'Nilai grade dan jilid Tartili harus sama.'
         );
+      }
 
-      const generatedCode =
-        await generateCPCode(
-          numericSubjectId,
-          subjectCode,
-          numericGrade,
-          numericSemester,
-          tartili
-        );
+      const subjectCode = createSubjectCode(subject.name);
 
-      /* ------------------------------------------------------
-         CREATE CP
-      ------------------------------------------------------ */
+      const generatedCode = await generateCPCode(
+        numericSubjectId,
+        subjectCode,
+        numericGrade,
+        numericSemester,
+        tartili
+      );
 
-      const newCP =
-        await prisma.cP.create({
-          data: {
-            code:
-              generatedCode,
-
-            description:
-              cleanDescription,
-
-            subjectId:
-              numericSubjectId,
-
-            grade:
-              numericGrade,
-
-            semester:
-              numericSemester,
-          },
-
-          include: {
-            subject: {
-              select: {
-                id: true,
-                name: true,
-                level: true,
-              },
-            },
-
-            tps: true,
-          },
-        });
-
-      return NextResponse.json(
-        {
-          success: true,
-
-          message:
-            `CP ${subject.name} ${tartili ? 'Jilid' : 'Kelas'} ${numericGrade} Semester ${numericSemester} berhasil ditambahkan.`,
-
-          data:
-            newCP,
+      const newCP = await prisma.cP.create({
+        data: {
+          code: generatedCode,
+          description: cleanDescription,
+          subjectId: numericSubjectId,
+          grade: numericGrade,
+          semester: numericSemester,
         },
-        {
-          status: 201,
-        }
+
+        include: {
+          subject: {
+            select: {
+              id: true,
+              name: true,
+              level: true,
+            },
+          },
+
+          tps: true,
+        },
+      });
+
+      const label = tartili
+        ? getTartiliLabel(numericGrade)
+        : `Kelas ${numericGrade}`;
+
+      return successResponse(
+        `CP ${subject.name} ${label} Semester ${numericSemester} berhasil ditambahkan.`,
+        formatCP(newCP),
+        201
       );
     }
 
@@ -699,19 +666,12 @@ export async function POST(
        CREATE TP
     ======================================================== */
 
-    if (
-      action ===
-      'CREATE_TP'
-    ) {
-      const numericCPId =
-        toPositiveInteger(
-          body?.cpId
-        );
+    if (action === 'CREATE_TP') {
+      const numericCPId = toPositiveInteger(body.cpId);
 
-      const cleanDescription =
-        normalizeDescription(
-          body?.description
-        );
+      const cleanDescription = normalizeDescription(
+        body.description
+      );
 
       if (!numericCPId) {
         return errorResponse(
@@ -719,9 +679,7 @@ export async function POST(
         );
       }
 
-      if (
-        !cleanDescription
-      ) {
+      if (!cleanDescription) {
         return errorResponse(
           'Deskripsi Tujuan Pembelajaran wajib diisi.'
         );
@@ -736,63 +694,32 @@ export async function POST(
         );
       }
 
-      /* ------------------------------------------------------
-         CEK PARENT CP HARUS CP SD
-      ------------------------------------------------------ */
-
-      const parentCP =
-        await findSdCP(
-          numericCPId
-        );
+      const parentCP = await findSdCP(numericCPId);
 
       if (!parentCP) {
         return errorResponse(
-          'Capaian Pembelajaran jenjang SD tidak ditemukan.',
+          'Capaian Pembelajaran jenjang SD tidak ditemukan atau jilid Tartili sudah tidak berlaku.',
           404
         );
       }
 
-      /* ------------------------------------------------------
-         GENERATE TP CODE
-      ------------------------------------------------------ */
+      const generatedTPCode = await generateTPCode(
+        numericCPId,
+        parentCP.code
+      );
 
-      const generatedTPCode =
-        await generateTPCode(
-          numericCPId,
-          parentCP.code
-        );
-
-      /* ------------------------------------------------------
-         CREATE TP
-      ------------------------------------------------------ */
-
-      const newTP =
-        await prisma.tP.create({
-          data: {
-            code:
-              generatedTPCode,
-
-            description:
-              cleanDescription,
-
-            cpId:
-              numericCPId,
-          },
-        });
-
-      return NextResponse.json(
-        {
-          success: true,
-
-          message:
-            'Tujuan Pembelajaran (TP) berhasil ditambahkan.',
-
-          data:
-            newTP,
+      const newTP = await prisma.tP.create({
+        data: {
+          code: generatedTPCode,
+          description: cleanDescription,
+          cpId: numericCPId,
         },
-        {
-          status: 201,
-        }
+      });
+
+      return successResponse(
+        'Tujuan Pembelajaran (TP) berhasil ditambahkan.',
+        newTP,
+        201
       );
     }
 
@@ -800,41 +727,25 @@ export async function POST(
        UPDATE CP / TP
     ======================================================== */
 
-    if (
-      action ===
-      'UPDATE'
-    ) {
-      const numericId =
-        toPositiveInteger(
-          body?.id
-        );
+    if (action === 'UPDATE') {
+      const numericId = toPositiveInteger(body.id);
 
-      const cleanDescription =
-        normalizeDescription(
-          body?.description
-        );
+      const cleanDescription = normalizeDescription(
+        body.description
+      );
 
       if (!numericId) {
-        return errorResponse(
-          'ID data tidak valid.'
-        );
+        return errorResponse('ID data tidak valid.');
       }
 
-      if (
-        !cleanDescription
-      ) {
+      if (!cleanDescription) {
         return errorResponse(
           'Deskripsi tidak boleh kosong.'
         );
       }
 
-      /* ------------------------------------------------------
-         UPDATE CP
-      ------------------------------------------------------ */
-
-      if (
-        type === 'CP'
-      ) {
+      /* UPDATE CP */
+      if (type === 'CP') {
         if (
           cleanDescription.length >
           MAX_CP_DESCRIPTION_LENGTH
@@ -844,10 +755,7 @@ export async function POST(
           );
         }
 
-        const existingCP =
-          await findSdCP(
-            numericId
-          );
+        const existingCP = await findSdCP(numericId);
 
         if (!existingCP) {
           return errorResponse(
@@ -856,59 +764,40 @@ export async function POST(
           );
         }
 
-        const updated =
-          await prisma.cP.update({
-            where: {
-              id:
-                numericId,
-            },
-
-            data: {
-              description:
-                cleanDescription,
-            },
-
-            include: {
-              subject: {
-                select: {
-                  id: true,
-                  name: true,
-                  level: true,
-                },
-              },
-
-              tps: {
-                orderBy: {
-                  id:
-                    'asc',
-                },
-              },
-            },
-          });
-
-        return NextResponse.json(
-          {
-            success: true,
-
-            message:
-              'Capaian Pembelajaran berhasil diperbarui.',
-
-            data:
-              updated,
+        const updated = await prisma.cP.update({
+          where: {
+            id: numericId,
           },
-          {
-            status: 200,
-          }
+
+          data: {
+            description: cleanDescription,
+          },
+
+          include: {
+            subject: {
+              select: {
+                id: true,
+                name: true,
+                level: true,
+              },
+            },
+
+            tps: {
+              orderBy: {
+                id: 'asc',
+              },
+            },
+          },
+        });
+
+        return successResponse(
+          'Capaian Pembelajaran berhasil diperbarui.',
+          formatCP(updated)
         );
       }
 
-      /* ------------------------------------------------------
-         UPDATE TP
-      ------------------------------------------------------ */
-
-      if (
-        type === 'TP'
-      ) {
+      /* UPDATE TP */
+      if (type === 'TP') {
         if (
           cleanDescription.length >
           MAX_TP_DESCRIPTION_LENGTH
@@ -918,21 +807,19 @@ export async function POST(
           );
         }
 
-        const existingTP =
-          await prisma.tP.findFirst({
-            where: {
-              id:
-                numericId,
+        const existingTP = await prisma.tP.findFirst({
+          where: {
+            id: numericId,
 
-              cp: {
-                ...sdCpScope(),
-              },
+            cp: {
+              ...sdCpScope(),
             },
+          },
 
-            select: {
-              id: true,
-            },
-          });
+          select: {
+            id: true,
+          },
+        });
 
         if (!existingTP) {
           return errorResponse(
@@ -941,32 +828,19 @@ export async function POST(
           );
         }
 
-        const updated =
-          await prisma.tP.update({
-            where: {
-              id:
-                numericId,
-            },
-
-            data: {
-              description:
-                cleanDescription,
-            },
-          });
-
-        return NextResponse.json(
-          {
-            success: true,
-
-            message:
-              'Tujuan Pembelajaran berhasil diperbarui.',
-
-            data:
-              updated,
+        const updated = await prisma.tP.update({
+          where: {
+            id: numericId,
           },
-          {
-            status: 200,
-          }
+
+          data: {
+            description: cleanDescription,
+          },
+        });
+
+        return successResponse(
+          'Tujuan Pembelajaran berhasil diperbarui.',
+          updated
         );
       }
 
@@ -979,32 +853,16 @@ export async function POST(
        DELETE CP / TP
     ======================================================== */
 
-    if (
-      action ===
-      'DELETE'
-    ) {
-      const numericId =
-        toPositiveInteger(
-          body?.id
-        );
+    if (action === 'DELETE') {
+      const numericId = toPositiveInteger(body.id);
 
       if (!numericId) {
-        return errorResponse(
-          'ID data tidak valid.'
-        );
+        return errorResponse('ID data tidak valid.');
       }
 
-      /* ------------------------------------------------------
-         DELETE CP
-      ------------------------------------------------------ */
-
-      if (
-        type === 'CP'
-      ) {
-        const existingCP =
-          await findSdCP(
-            numericId
-          );
+      /* DELETE CP */
+      if (type === 'CP') {
+        const existingCP = await findSdCP(numericId);
 
         if (!existingCP) {
           return errorResponse(
@@ -1013,53 +871,81 @@ export async function POST(
           );
         }
 
-        // Hindari cascade yang menghapus nilai siswa atau memutus kurikulum halaqah.
-        const result = await prisma.$transaction(async tx => {
-          const usedScores = await tx.assessment.count({ where: { tp: { cpId: numericId } } });
-          if (usedScores) return 'SCORES';
-          const usedHalaqahs = await tx.halaqah.count({ where: { cps: { some: { id: numericId } } } });
-          if (usedHalaqahs) return 'HALAQAH';
-          await tx.cP.delete({ where: { id: numericId } });
-          return 'DELETED';
-        }, { isolationLevel: 'Serializable' });
-        if (result === 'SCORES') return errorResponse('CP tidak dapat dihapus karena TP-nya sudah memiliki nilai siswa.', 409);
-        if (result === 'HALAQAH') return errorResponse('CP tidak dapat dihapus karena masih dipakai oleh halaqah.', 409);
+        const result = await prisma.$transaction(
+          async tx => {
+            const usedScores = await tx.assessment.count({
+              where: {
+                tp: {
+                  cpId: numericId,
+                },
+              },
+            });
 
-        return NextResponse.json(
-          {
-            success: true,
+            if (usedScores > 0) {
+              return 'SCORES';
+            }
 
-            message:
-              'Capaian Pembelajaran beserta seluruh TP berhasil dihapus.',
+            const usedHalaqahs = await tx.halaqah.count({
+              where: {
+                cps: {
+                  some: {
+                    id: numericId,
+                  },
+                },
+              },
+            });
+
+            if (usedHalaqahs > 0) {
+              return 'HALAQAH';
+            }
+
+            await tx.cP.delete({
+              where: {
+                id: numericId,
+              },
+            });
+
+            return 'DELETED';
           },
           {
-            status: 200,
+            isolationLevel: 'Serializable',
           }
+        );
+
+        if (result === 'SCORES') {
+          return errorResponse(
+            'CP tidak dapat dihapus karena TP-nya sudah memiliki nilai siswa.',
+            409
+          );
+        }
+
+        if (result === 'HALAQAH') {
+          return errorResponse(
+            'CP tidak dapat dihapus karena masih digunakan oleh halaqah.',
+            409
+          );
+        }
+
+        return successResponse(
+          'Capaian Pembelajaran beserta seluruh TP berhasil dihapus.'
         );
       }
 
-      /* ------------------------------------------------------
-         DELETE TP
-      ------------------------------------------------------ */
+      /* DELETE TP */
+      if (type === 'TP') {
+        const existingTP = await prisma.tP.findFirst({
+          where: {
+            id: numericId,
 
-      if (
-        type === 'TP'
-      ) {
-        const existingTP =
-          await prisma.tP.findFirst({
-            where: {
-              id:
-                numericId,
-
-              cp: {
-                ...sdCpScope(),
-              },
+            cp: {
+              ...sdCpScope(),
             },
+          },
 
-            select: {
-              id: true,
-            },
-          });
+          select: {
+            id: true,
+          },
+        });
 
         if (!existingTP) {
           return errorResponse(
@@ -1068,24 +954,65 @@ export async function POST(
           );
         }
 
-        const deleted = await prisma.$transaction(async tx => {
-          if (await tx.assessment.count({ where: { tpId: numericId } })) return false;
-          if (await tx.halaqah.count({ where: { cps: { some: { tps: { some: { id: numericId } } } } } })) return false;
-          await tx.tP.delete({ where: { id: numericId } });
-          return true;
-        }, { isolationLevel: 'Serializable' });
-        if (!deleted) return errorResponse('TP tidak dapat dihapus karena sudah memiliki nilai siswa atau CP-nya dipakai halaqah.', 409);
+        const result = await prisma.$transaction(
+          async tx => {
+            const usedScores = await tx.assessment.count({
+              where: {
+                tpId: numericId,
+              },
+            });
 
-        return NextResponse.json(
-          {
-            success: true,
+            if (usedScores > 0) {
+              return 'SCORES';
+            }
 
-            message:
-              'Tujuan Pembelajaran berhasil dihapus.',
+            const usedHalaqahs = await tx.halaqah.count({
+              where: {
+                cps: {
+                  some: {
+                    tps: {
+                      some: {
+                        id: numericId,
+                      },
+                    },
+                  },
+                },
+              },
+            });
+
+            if (usedHalaqahs > 0) {
+              return 'HALAQAH';
+            }
+
+            await tx.tP.delete({
+              where: {
+                id: numericId,
+              },
+            });
+
+            return 'DELETED';
           },
           {
-            status: 200,
+            isolationLevel: 'Serializable',
           }
+        );
+
+        if (result === 'SCORES') {
+          return errorResponse(
+            'TP tidak dapat dihapus karena sudah memiliki nilai siswa.',
+            409
+          );
+        }
+
+        if (result === 'HALAQAH') {
+          return errorResponse(
+            'TP tidak dapat dihapus karena CP-nya masih digunakan oleh halaqah.',
+            409
+          );
+        }
+
+        return successResponse(
+          'Tujuan Pembelajaran berhasil dihapus.'
         );
       }
 
@@ -1098,98 +1025,52 @@ export async function POST(
        ACTION TIDAK DIKENAL
     ======================================================== */
 
-    return errorResponse(
-      'Aksi tidak valid.'
-    );
-  } catch (
-    error: unknown
-  ) {
+    return errorResponse('Aksi tidak valid.');
+  } catch (error: unknown) {
     console.error(
       'POST /api/curriculum ERROR:',
       error
     );
 
     const schemaError = databaseError(error);
-    if (schemaError) return schemaError;
-    if ((error as { code?: string } | null)?.code === 'P2034') {
-      return errorResponse('Data kurikulum sedang diubah oleh proses lain. Silakan ulangi.', 409);
+
+    if (schemaError) {
+      return schemaError;
     }
 
-    const prismaError =
-      error as {
-        code?: string;
-      };
+    const code = getErrorCode(error);
 
-    /* --------------------------------------------------------
-       UNIQUE CONSTRAINT
-    -------------------------------------------------------- */
-
-    if (
-      prismaError?.code ===
-      'P2002'
-    ) {
-      return NextResponse.json(
-        {
-          success: false,
-          message:
-            'Kode atau data kurikulum tersebut sudah terdaftar.',
-        },
-        {
-          status: 409,
-        }
+    if (code === 'P2034') {
+      return errorResponse(
+        'Data kurikulum sedang diubah oleh proses lain. Silakan ulangi.',
+        409
       );
     }
 
-    /* --------------------------------------------------------
-       FOREIGN KEY
-    -------------------------------------------------------- */
-
-    if (
-      prismaError?.code ===
-      'P2003'
-    ) {
-      return NextResponse.json(
-        {
-          success: false,
-          message:
-            'Mata pelajaran atau Capaian Pembelajaran yang digunakan tidak valid.',
-        },
-        {
-          status: 400,
-        }
+    if (code === 'P2002') {
+      return errorResponse(
+        'Kode atau data kurikulum tersebut sudah terdaftar.',
+        409
       );
     }
 
-    /* --------------------------------------------------------
-       NOT FOUND
-    -------------------------------------------------------- */
-
-    if (
-      prismaError?.code ===
-      'P2025'
-    ) {
-      return NextResponse.json(
-        {
-          success: false,
-          message:
-            'Data kurikulum tidak ditemukan.',
-        },
-        {
-          status: 404,
-        }
+    if (code === 'P2003') {
+      return errorResponse(
+        'Mata pelajaran atau Capaian Pembelajaran yang digunakan tidak valid atau masih memiliki relasi.',
+        409
       );
     }
 
-    return NextResponse.json(
-      {
-        success: false,
+    if (code === 'P2025') {
+      return errorResponse(
+        'Data kurikulum tidak ditemukan.',
+        404
+      );
+    }
 
-        message:
-          'Terjadi kesalahan saat memproses data kurikulum.',
-      },
-      {
-        status: 500,
-      }
+    return errorResponse(
+      'Terjadi kesalahan saat memproses data kurikulum.',
+      500
     );
   }
 }

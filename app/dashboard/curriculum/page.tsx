@@ -28,12 +28,24 @@ import {
    KONFIGURASI SEKOLAH
 ============================================================ */
 
-const SCHOOL_NAME = 'Sekolah Dasar Islam Terpadu Khoiro Ummah';
-const SCHOOL_SHORT_NAME = 'SDIT Khoiro Ummah';
 const SCHOOL_LEVEL = 'SD';
 
 const GRADES = [1, 2, 3, 4, 5, 6];
-const JILIDS = Array.from({ length: 20 }, (_, index) => index + 1);
+
+/**
+ * KETENTUAN TARTILI:
+ * Jilid 1 sampai 8 saja.
+ * Jilid 7 = Gharib.
+ * Jilid 8 = Tahsin.
+ */
+const MIN_TARTILI_JILID = 1;
+const MAX_TARTILI_JILID = 8;
+
+const JILIDS = Array.from(
+  { length: MAX_TARTILI_JILID - MIN_TARTILI_JILID + 1 },
+  (_, index) => index + MIN_TARTILI_JILID
+);
+
 const SEMESTERS = [1, 2];
 
 /* ============================================================
@@ -53,6 +65,7 @@ type CP = {
   subjectId?: number | null;
   grade?: number | null;
   jilid?: number | null;
+  jilidLabel?: string | null;
   grouping?: 'JILID' | 'KELAS';
   semester?: number | null;
   subject?: {
@@ -102,20 +115,61 @@ function normalizeArray<T>(
   return [];
 }
 
-function normalizeText(value: unknown) {
+function normalizeText(value: unknown): string {
   return String(value ?? '')
     .trim()
     .replace(/\s+/g, ' ')
     .toLowerCase();
 }
 
-function isTartili(value: unknown) {
+function isTartili(value: unknown): boolean {
   return normalizeText(value) === 'tartili';
 }
 
-function formatGrade(grade: number, tartili: boolean) {
-  if (!tartili) return `Kelas ${grade}`;
-  return grade === 7 ? 'Jilid 7 — Ghorib' : `Jilid ${grade}`;
+function isTahfidz(value: unknown): boolean {
+  return normalizeText(value) === "tahfidz al qur'an";
+}
+
+/**
+ * Mengambil angka kelas/jilid dari data CP.
+ * Untuk Tartili, gunakan jilid terlebih dahulu.
+ */
+function getCPGrade(cp: CP, tartili: boolean): number {
+  const value = tartili
+    ? cp.jilid ?? cp.grade
+    : cp.grade;
+
+  return Number(value);
+}
+
+/**
+ * Label kelas dan jilid.
+ */
+function formatGrade(grade: number, tartili: boolean): string {
+  if (!tartili) {
+    return `Kelas ${grade}`;
+  }
+
+  if (grade === 7) {
+    return 'Jilid 7 — Gharib';
+  }
+
+  if (grade === 8) {
+    return 'Jilid 8 — Tahsin';
+  }
+
+  return `Jilid ${grade}`;
+}
+
+/**
+ * Label untuk data CP yang diterima dari API.
+ */
+function getCPDisplayLabel(cp: CP, tartili: boolean): string {
+  if (tartili && cp.jilidLabel) {
+    return cp.jilidLabel;
+  }
+
+  return formatGrade(getCPGrade(cp, tartili), tartili);
 }
 
 async function readApi(response: Response, fallback: string) {
@@ -131,7 +185,9 @@ async function readApi(response: Response, fallback: string) {
 
   if (!response.ok || data?.success === false) {
     throw new Error(
-      typeof data?.message === 'string' ? data.message : fallback
+      typeof data?.message === 'string'
+        ? data.message
+        : fallback
     );
   }
 
@@ -159,8 +215,11 @@ export default function CurriculumPage() {
   const [selectedSubject, setSelectedSubject] = useState<Subject | null>(null);
 
   const tartili = isTartili(selectedSubject?.name);
+  const tahfidz = isTahfidz(selectedSubject?.name);
+
   const gradeOptions = tartili ? JILIDS : GRADES;
   const gradeLabel = tartili ? 'Jilid' : 'Kelas';
+
   const selectedGradeLabel = formatGrade(selectedGrade, tartili);
 
   /* ==========================================================
@@ -202,9 +261,6 @@ export default function CurriculumPage() {
 
   const [preparingTahfidz, setPreparingTahfidz] = useState(false);
   const [targetMessage, setTargetMessage] = useState('');
-
-  const tahfidz =
-    normalizeText(selectedSubject?.name) === "tahfidz al qur'an";
 
   const disabled = loading || loadingData || preparingTahfidz;
 
@@ -266,11 +322,12 @@ export default function CurriculumPage() {
       ]);
 
       const sdSubjects = subjectList
-        .filter(
-          subject =>
+        .filter(subject => {
+          return (
             !subject.level ||
             String(subject.level).trim().toUpperCase() === SCHOOL_LEVEL
-        )
+          );
+        })
         .sort((a, b) => a.name.localeCompare(b.name, 'id'));
 
       setSubjects(sdSubjects);
@@ -282,20 +339,37 @@ export default function CurriculumPage() {
       ]);
 
       const sdCurriculum = curriculumList.filter(cp => {
+        const subjectId = Number(cp.subjectId ?? cp.subject?.id);
+
         const subject = sdSubjects.find(
-          item => item.id === Number(cp.subjectId ?? cp.subject?.id)
+          item => item.id === subjectId
         );
 
         if (!subject || !SEMESTERS.includes(Number(cp.semester))) {
           return false;
         }
 
-        const grade = Number(cp.grade);
+        const subjectIsTartili = isTartili(subject.name);
 
-        return (
-          Number.isSafeInteger(grade) &&
-          (isTartili(subject.name) ? JILIDS : GRADES).includes(grade)
-        );
+        const grade = getCPGrade(cp, subjectIsTartili);
+
+        if (!Number.isSafeInteger(grade)) {
+          return false;
+        }
+
+        /**
+         * Validasi kelas dan jilid:
+         * Tartili hanya 1–8.
+         * Mapel lain hanya kelas 1–6.
+         */
+        if (subjectIsTartili) {
+          return (
+            grade >= MIN_TARTILI_JILID &&
+            grade <= MAX_TARTILI_JILID
+          );
+        }
+
+        return GRADES.includes(grade);
       });
 
       setCps(sdCurriculum);
@@ -303,7 +377,9 @@ export default function CurriculumPage() {
       setSelectedSubject(current => {
         if (!current) return null;
 
-        return sdSubjects.find(item => item.id === current.id) || null;
+        return sdSubjects.find(
+          item => item.id === current.id
+        ) || null;
       });
     } catch (error) {
       if (version !== fetchVersion.current || controller.signal.aborted) {
@@ -344,6 +420,8 @@ export default function CurriculumPage() {
   const currentSubjectCPs = useMemo(() => {
     if (!selectedSubject) return [];
 
+    const subjectIsTartili = isTartili(selectedSubject.name);
+
     return cps
       .filter(cp => {
         const matchByName =
@@ -355,7 +433,9 @@ export default function CurriculumPage() {
             ? Number(cp.subjectId ?? cp.subject?.id) === selectedSubject.id
             : matchByName;
 
-        const matchGrade = Number(cp.grade) === selectedGrade;
+        const cpGrade = getCPGrade(cp, subjectIsTartili);
+
+        const matchGrade = cpGrade === selectedGrade;
 
         const cpSemester =
           cp.semester === undefined || cp.semester === null
@@ -397,6 +477,7 @@ export default function CurriculumPage() {
     setTpDesc('');
     setActiveCpIdForTp(null);
 
+    setTargetMessage('');
     resetEditForms();
     clearMessage();
   };
@@ -416,6 +497,7 @@ export default function CurriculumPage() {
     setTpDesc('');
     setActiveCpIdForTp(null);
 
+    setTargetMessage('');
     resetEditForms();
     clearMessage();
   };
@@ -425,7 +507,9 @@ export default function CurriculumPage() {
   ========================================================== */
 
   const handleGradeChange = (value: number) => {
-    if (mutationBusy.current || !gradeOptions.includes(value)) return;
+    if (mutationBusy.current || !gradeOptions.includes(value)) {
+      return;
+    }
 
     setSelectedGrade(value);
     setCpDesc('');
@@ -441,7 +525,9 @@ export default function CurriculumPage() {
   ========================================================== */
 
   const handleSemesterChange = (value: number) => {
-    if (mutationBusy.current || !SEMESTERS.includes(value)) return;
+    if (mutationBusy.current || !SEMESTERS.includes(value)) {
+      return;
+    }
 
     setSelectedSemester(value);
     setCpDesc('');
@@ -468,8 +554,17 @@ export default function CurriculumPage() {
       return;
     }
 
-    if (!gradeOptions.includes(selectedGrade)) {
-      showMessage('error', `${gradeLabel} tidak valid.`);
+    const subjectIsTartili = isTartili(selectedSubject.name);
+
+    const validGrades = subjectIsTartili ? JILIDS : GRADES;
+
+    if (!validGrades.includes(selectedGrade)) {
+      showMessage(
+        'error',
+        subjectIsTartili
+          ? 'Jilid Tartili hanya tersedia dari jilid 1 sampai 8.'
+          : 'Kelas hanya tersedia dari kelas 1 sampai 6.'
+      );
       return;
     }
 
@@ -478,8 +573,15 @@ export default function CurriculumPage() {
       return;
     }
 
-    if (!cpDesc.trim()) {
+    const cleanDescription = cpDesc.trim();
+
+    if (!cleanDescription) {
       showMessage('error', 'Deskripsi Capaian Pembelajaran belum diisi.');
+      return;
+    }
+
+    if (cleanDescription.length > 5000) {
+      showMessage('error', 'Deskripsi CP maksimal 5000 karakter.');
       return;
     }
 
@@ -489,14 +591,21 @@ export default function CurriculumPage() {
     try {
       const response = await fetch('/api/curriculum', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+        },
         body: JSON.stringify({
           action: 'CREATE_CP',
           subjectId: selectedSubject.id,
           grade: selectedGrade,
-          ...(tartili ? { jilid: selectedGrade } : {}),
+
+          // Parameter jilid hanya dikirim untuk mapel Tartili.
+          ...(subjectIsTartili
+            ? { jilid: selectedGrade }
+            : {}),
+
           semester: selectedSemester,
-          description: cpDesc.trim(),
+          description: cleanDescription,
         }),
       });
 
@@ -542,8 +651,15 @@ export default function CurriculumPage() {
       return;
     }
 
-    if (!tpDesc.trim()) {
+    const cleanDescription = tpDesc.trim();
+
+    if (!cleanDescription) {
       showMessage('error', 'Deskripsi Tujuan Pembelajaran belum diisi.');
+      return;
+    }
+
+    if (cleanDescription.length > 2000) {
+      showMessage('error', 'Deskripsi TP maksimal 2000 karakter.');
       return;
     }
 
@@ -553,11 +669,13 @@ export default function CurriculumPage() {
     try {
       const response = await fetch('/api/curriculum', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+        },
         body: JSON.stringify({
           action: 'CREATE_TP',
           cpId,
-          description: tpDesc.trim(),
+          description: cleanDescription,
         }),
       });
 
@@ -660,10 +778,7 @@ export default function CurriculumPage() {
     const cleanDescription = description.trim();
 
     if (!cleanDescription) {
-      showMessage(
-        'error',
-        `Deskripsi ${type} tidak boleh kosong.`
-      );
+      showMessage('error', `Deskripsi ${type} tidak boleh kosong.`);
       return;
     }
 
@@ -683,7 +798,9 @@ export default function CurriculumPage() {
     try {
       const response = await fetch('/api/curriculum', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+        },
         body: JSON.stringify({
           action: 'UPDATE',
           type,
@@ -746,7 +863,9 @@ export default function CurriculumPage() {
     try {
       const response = await fetch('/api/curriculum', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+        },
         body: JSON.stringify({
           action: 'DELETE',
           type,
@@ -819,13 +938,15 @@ export default function CurriculumPage() {
         method: 'POST',
       });
 
+      const contentType = response.headers.get('content-type') || '';
+
       if (
         response.redirected ||
-        !response.headers.get('content-type')?.includes('application/json')
+        !contentType.includes('application/json')
       ) {
         throw new Error(
           response.status === 404
-            ? 'API target Tahfidz belum terpasang. Pastikan app/api/tahfidz/targets/route.ts sudah dideploy.'
+            ? 'API target Tahfidz belum terpasang. Pastikan app/api/tahfidz/targets/route.ts sudah tersedia dan ter-deploy.'
             : `Server mengembalikan halaman, bukan data target (HTTP ${response.status}). Periksa sesi login dan endpoint target Tahfidz.`
         );
       }
@@ -833,10 +954,14 @@ export default function CurriculumPage() {
       const result = await response.json();
 
       if (!response.ok || !result.success) {
-        throw new Error(result.message || 'Gagal menyiapkan target.');
+        throw new Error(
+          result.message || 'Gagal menyiapkan target Tahfidz.'
+        );
       }
 
-      setTargetMessage(result.message || 'Target Tahfidz berhasil disiapkan.');
+      setTargetMessage(
+        result.message || 'Target Tahfidz berhasil disiapkan.'
+      );
 
       await fetchData();
     } catch (error) {
@@ -866,6 +991,7 @@ export default function CurriculumPage() {
             <h1 className="text-2xl font-semibold">
               Materi Pembelajaran
             </h1>
+
             <p className="mt-2 text-[#646970]">
               Lihat dan kelola materi yang digunakan untuk penilaian.
             </p>
@@ -951,6 +1077,16 @@ export default function CurriculumPage() {
               </select>
             </label>
           </div>
+
+          {tartili && (
+            <div className="mt-4 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+              <strong>Ketentuan materi Tartili:</strong>
+              <div className="mt-1">
+                Jilid 1–6, Jilid 7 (Gharib), dan Jilid 8 (Tahsin).
+                Tidak ada Jilid 9–20.
+              </div>
+            </div>
+          )}
         </section>
 
         {/* NOTIFIKASI */}
@@ -1029,12 +1165,18 @@ export default function CurriculumPage() {
                       Lihat capaian pembelajaran (CP)
                     </summary>
 
-                    <p className="mt-2 leading-relaxed">
+                    <p className="mt-2 whitespace-pre-wrap leading-relaxed">
                       {cp.description}
                     </p>
 
                     <p className="mt-1 text-sm text-[#646970]">
                       {cp.code}
+                      {tartili && (
+                        <>
+                          {' • '}
+                          {getCPDisplayLabel(cp, true)}
+                        </>
+                      )}
                     </p>
                   </details>
 
@@ -1055,7 +1197,7 @@ export default function CurriculumPage() {
                             {tpIndex + 1}.
                           </span>
 
-                          <span className="leading-relaxed">
+                          <span className="whitespace-pre-wrap leading-relaxed">
                             {tp.description}
                           </span>
                         </li>
@@ -1070,9 +1212,7 @@ export default function CurriculumPage() {
               ))}
             </section>
 
-            {/* =================================================
-                AREA PENGELOLAAN
-            ================================================= */}
+            {/* AREA PENGELOLAAN */}
 
             <details className="group overflow-hidden rounded-xl border-2 border-amber-300 bg-amber-50 shadow-sm">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-4 bg-amber-100 px-5 py-4 transition hover:bg-amber-200/80 [&::-webkit-details-marker]:hidden">
@@ -1171,9 +1311,7 @@ export default function CurriculumPage() {
                   </section>
                 )}
 
-                {/* =================================================
-                    FORM TAMBAH CP - BIRU
-                ================================================= */}
+                {/* FORM TAMBAH CP */}
 
                 <form
                   onSubmit={handleSaveCP}
@@ -1218,10 +1356,15 @@ export default function CurriculumPage() {
                     </span>
 
                     <button
+                      type="submit"
                       disabled={disabled || !cpDesc.trim()}
                       className="inline-flex items-center gap-2 rounded-md bg-sky-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-sky-800 disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      <Save size={16} />
+                      {loading ? (
+                        <Loader2 size={16} className="animate-spin" />
+                      ) : (
+                        <Save size={16} />
+                      )}
                       Simpan CP
                     </button>
                   </div>
@@ -1279,6 +1422,12 @@ export default function CurriculumPage() {
                               <p className="mt-0.5 text-xs font-medium text-sky-800">
                                 {cp.code}
                               </p>
+
+                              {tartili && (
+                                <p className="mt-1 text-xs font-semibold text-sky-900">
+                                  {getCPDisplayLabel(cp, true)}
+                                </p>
+                              )}
                             </div>
 
                             <span className="shrink-0 rounded-full bg-sky-700 px-2.5 py-1 text-[10px] font-bold text-white">
@@ -1401,7 +1550,7 @@ export default function CurriculumPage() {
                               </>
                             )}
 
-                            {/* AREA TP - HIJAU */}
+                            {/* AREA TP */}
 
                             <div className="overflow-hidden rounded-md border-2 border-emerald-200">
                               <div className="flex items-center justify-between gap-2 bg-emerald-100 px-3 py-2.5">
@@ -1431,8 +1580,6 @@ export default function CurriculumPage() {
                                         className="py-3 first:pt-0 last:pb-0"
                                       >
                                         {editingTPId === tp.id ? (
-                                          /* FORM EDIT TP */
-
                                           <div className="space-y-3 rounded-md border border-emerald-300 bg-white p-3">
                                             <div className="flex items-center justify-between gap-2">
                                               <h5 className="flex items-center gap-2 text-xs font-bold text-emerald-900">
@@ -1505,8 +1652,6 @@ export default function CurriculumPage() {
                                             </div>
                                           </div>
                                         ) : (
-                                          /* TAMPILAN TP */
-
                                           <div className="flex items-start justify-between gap-3">
                                             <div className="flex min-w-0 gap-2 text-sm leading-relaxed text-slate-700">
                                               <span className="shrink-0 font-semibold text-emerald-700">
@@ -1575,7 +1720,9 @@ export default function CurriculumPage() {
                                   >
                                     <Plus size={15} />
                                     Tambah{' '}
-                                    {tahfidz ? 'Target Surah (TP)' : 'Tujuan Pembelajaran (TP)'}
+                                    {tahfidz
+                                      ? 'Target Surah (TP)'
+                                      : 'Tujuan Pembelajaran (TP)'}
                                   </button>
                                 )}
 
@@ -1593,7 +1740,9 @@ export default function CurriculumPage() {
                                       <h4 className="flex items-center gap-2 text-sm font-bold text-emerald-950">
                                         <Plus size={15} />
                                         Form Tambah{' '}
-                                        {tahfidz ? 'Target Surah' : 'Tujuan Pembelajaran'}
+                                        {tahfidz
+                                          ? 'Target Surah'
+                                          : 'Tujuan Pembelajaran'}
                                       </h4>
 
                                       <button
@@ -1643,10 +1792,18 @@ export default function CurriculumPage() {
                                         </button>
 
                                         <button
+                                          type="submit"
                                           disabled={disabled || !tpDesc.trim()}
                                           className="inline-flex items-center gap-2 rounded-md bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
                                         >
-                                          <Save size={14} />
+                                          {loading ? (
+                                            <Loader2
+                                              size={14}
+                                              className="animate-spin"
+                                            />
+                                          ) : (
+                                            <Save size={14} />
+                                          )}
                                           Simpan TP
                                         </button>
                                       </div>
