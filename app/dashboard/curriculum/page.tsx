@@ -1083,7 +1083,7 @@ export default function CurriculumPage() {
               <strong>Ketentuan materi Tartili:</strong>
               <div className="mt-1">
                 Jilid 1–6, Jilid 7 (Gharib), dan Jilid 8 (Tahsin).
-                Tidak ada Jilid 9–20.
+               
               </div>
             </div>
           )}
