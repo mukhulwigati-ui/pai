@@ -735,6 +735,66 @@ export default function AssignmentsPage() {
   }, [assignments, search]);
 
   /* ==========================================================
+     GROUP ASSIGNMENTS BY TEACHER
+  ========================================================== */
+
+  const groupedAssignments = useMemo(() => {
+    const groups = new Map<
+      string,
+      {
+        key: string;
+        teacherName: string;
+        items: Assignment[];
+      }
+    >();
+
+    filteredAssignments.forEach((assignment) => {
+      const teacherName =
+        assignment.teacher?.fullname ||
+        'Ustadz/ustadzah tidak ditemukan';
+
+      const teacherKey = String(
+        assignment.teacher?.id ??
+          assignment.teacherId ??
+          `name:${teacherName.toLowerCase()}`
+      );
+
+      const existing = groups.get(teacherKey);
+
+      if (existing) {
+        existing.items.push(assignment);
+      } else {
+        groups.set(teacherKey, {
+          key: teacherKey,
+          teacherName,
+          items: [assignment],
+        });
+      }
+    });
+
+    return Array.from(groups.values()).sort((a, b) =>
+      a.teacherName.localeCompare(b.teacherName, 'id')
+    );
+  }, [filteredAssignments]);
+
+  const [expandedTeacherIds, setExpandedTeacherIds] =
+    useState<Set<string>>(new Set());
+
+  const toggleTeacher = (teacherKey: string) => {
+    setExpandedTeacherIds((current) => {
+      const next = new Set(current);
+
+      if (next.has(teacherKey)) {
+        next.delete(teacherKey);
+      } else {
+        next.add(teacherKey);
+      }
+
+      return next;
+    });
+  };
+
+  /* ==========================================================
      STATISTICS
   ========================================================== */
 
@@ -1279,7 +1339,7 @@ export default function AssignmentsPage() {
             </div>
 
             {/* =================================================
-                TABLE
+                GROUPED ASSIGNMENT LIST
             ================================================= */}
 
             <div className="overflow-hidden rounded-sm border border-[#c3c4c7] bg-white">
@@ -1291,166 +1351,171 @@ export default function AssignmentsPage() {
               ) : filteredAssignments.length === 0 ? (
                 <SearchEmptyState />
               ) : (
-                <div className="overflow-x-auto">
+                <div className="divide-y divide-slate-200">
+                  {groupedAssignments.map((group) => {
+                    const isExpanded =
+                      expandedTeacherIds.has(group.key) ||
+                      search.trim().length > 0;
 
-                  <table className="w-full min-w-[760px] border-collapse text-sm">
+                    const uniqueSubjectCount = new Set(
+                      group.items.map(
+                        (item) =>
+                          item.subject?.id ??
+                          item.subjectId ??
+                          item.subject?.name ??
+                          'unknown'
+                      )
+                    ).size;
 
-                    <thead>
-                      <tr className="border-b border-[#c3c4c7] bg-[#f6f7f7]">
+                    return (
+                      <div key={group.key}>
+                        <button
+                          type="button"
+                          onClick={() => toggleTeacher(group.key)}
+                          aria-expanded={isExpanded}
+                          className="flex w-full items-center gap-3 px-4 py-4 text-left transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2271b1]"
+                        >
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm bg-[#f0f6fc] text-[#2271b1]">
+                            <Users size={18} strokeWidth={1.7} />
+                          </div>
 
-                        <th className="px-4 py-3 text-left font-semibold text-[#646970]">
-                          Ustadz / Ustadzah
-                        </th>
+                          <div className="min-w-0 flex-1">
+                            <div className="font-bold text-[#1d2327]">
+                              {group.teacherName}
+                            </div>
+                            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[#646970]">
+                              <span>Pengampu</span>
+                              <span aria-hidden="true">•</span>
+                              <span>
+                                {group.items.length} penugasan
+                              </span>
+                              <span aria-hidden="true">•</span>
+                              <span>
+                                {uniqueSubjectCount} mata pelajaran
+                              </span>
+                            </div>
+                          </div>
 
-                        <th className="px-4 py-3 text-left font-semibold text-[#646970]">
-                          Mata Pelajaran
-                        </th>
+                          <span className="hidden rounded-sm border border-[#c3c4c7] bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 sm:inline-flex">
+                            {isExpanded ? 'Tutup daftar' : 'Lihat daftar'}
+                          </span>
 
-                        <th className="px-4 py-3 text-center font-semibold text-[#646970]">
-                          Kelas / Jilid
-                        </th>
+                          <ChevronDown
+                            size={19}
+                            className={`shrink-0 text-[#646970] transition-transform duration-200 ${
+                              isExpanded ? 'rotate-180' : ''
+                            }`}
+                          />
+                        </button>
 
-                        <th className="w-24 px-4 py-3 text-center font-semibold text-[#646970]">
-                          Aksi
-                        </th>
+                        {isExpanded && (
+                          <div className="border-t border-slate-100 bg-[#fafafa] px-4 py-3 sm:pl-[68px]">
+                            <div className="space-y-2">
+                              {group.items.map((assignment) => {
+                                const subjectName =
+                                  assignment.subject?.name || '';
 
-                      </tr>
-                    </thead>
+                                const tartili =
+                                  isTartiliSubject(subjectName);
 
-                    <tbody className="divide-y divide-slate-100">
+                                const validJilid =
+                                  Number.isInteger(assignment.jilid) &&
+                                  Number(assignment.jilid) >= MIN_JILID &&
+                                  Number(assignment.jilid) <= MAX_JILID;
 
-                      {filteredAssignments.map((assignment) => {
-                        const subjectName =
-                          assignment.subject?.name || '';
+                                return (
+                                  <div
+                                    key={assignment.id}
+                                    className="flex flex-col gap-3 rounded-sm border border-slate-200 bg-white p-3 sm:flex-row sm:items-center"
+                                  >
+                                    <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                                      <div
+                                        className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-sm ${
+                                          tartili
+                                            ? 'bg-blue-50 text-[#2271b1]'
+                                            : 'bg-emerald-50 text-emerald-700'
+                                        }`}
+                                      >
+                                        <BookOpen size={15} />
+                                      </div>
 
-                        const tartili =
-                          isTartiliSubject(subjectName);
+                                      <div className="min-w-0 flex-1">
+                                        <div className="font-semibold text-sm text-[#1d2327]">
+                                          {subjectName ||
+                                            'Mapel tidak ditemukan'}
+                                        </div>
+                                        <div className="mt-1 text-xs text-[#646970]">
+                                          {tartili ? (
+                                            <span>
+                                              {validJilid
+                                                ? getJilidLabel(
+                                                    Number(assignment.jilid)
+                                                  )
+                                                : 'Jilid tidak valid'}
+                                            </span>
+                                          ) : (
+                                            <span>
+                                              {assignment.className
+                                                ? `Kelas ${assignment.className}`
+                                                : 'Kelas belum diatur'}
+                                            </span>
+                                          )}
+                                        </div>
+                                      </div>
+                                    </div>
 
-                        const validJilid =
-                          Number.isInteger(assignment.jilid) &&
-                          Number(assignment.jilid) >= MIN_JILID &&
-                          Number(assignment.jilid) <= MAX_JILID;
+                                    <div className="flex items-center justify-between gap-3 sm:justify-end">
+                                      {tartili ? (
+                                        <span className="inline-flex items-center rounded-sm border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-bold text-[#2271b1]">
+                                          {validJilid
+                                            ? `Jilid ${assignment.jilid}`
+                                            : 'Jilid tidak valid'}
+                                        </span>
+                                      ) : (
+                                        <span className="inline-flex items-center rounded-sm border border-[#c3c4c7] bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-600">
+                                          {assignment.className
+                                            ? `Kelas ${assignment.className}`
+                                            : 'Kelas belum diatur'}
+                                        </span>
+                                      )}
 
-                        return (
-                          <tr
-                            key={assignment.id}
-                            className="transition hover:bg-slate-50/70"
-                          >
-
-                            {/* GURU */}
-
-                            <td className="px-4 py-4">
-                              <div className="flex items-center gap-3">
-
-                                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm bg-[#f0f6fc] text-[#2271b1]">
-                                  <Users
-                                    size={16}
-                                    strokeWidth={1.7}
-                                  />
-                                </div>
-
-                                <div className="min-w-0">
-                                  <div className="font-bold text-[#1d2327]">
-                                    {assignment.teacher?.fullname ||
-                                      'Ustadz/ustadzah tidak ditemukan'}
-                                  </div>
-
-                                  <div className="mt-0.5 text-xs text-[#646970]">
-                                    Pengampu
-                                  </div>
-                                </div>
-
-                              </div>
-                            </td>
-
-                            {/* MAPEL */}
-
-                            <td className="px-4 py-4">
-                              <div
-                                className={`inline-flex max-w-[240px] items-center gap-2 rounded-sm border px-3 py-2 text-xs font-semibold ${
-                                  tartili
-                                    ? 'border-blue-100 bg-blue-50 text-[#2271b1]'
-                                    : 'border-emerald-100 bg-emerald-50 text-emerald-800'
-                                }`}
-                              >
-                                <BookOpen size={13} />
-
-                                <span className="truncate">
-                                  {subjectName ||
-                                    'Mapel tidak ditemukan'}
-                                </span>
-                              </div>
-                            </td>
-
-                            {/* KELAS / JILID */}
-
-                            <td className="px-4 py-4 text-center">
-                              {tartili ? (
-                                <div className="inline-flex flex-col items-center gap-0.5">
-                                  <span className="inline-flex items-center rounded-sm border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-bold text-[#2271b1]">
-                                    {validJilid
-                                      ? `Jilid ${assignment.jilid}`
-                                      : 'Jilid tidak valid'}
-                                  </span>
-
-                                  {validJilid &&
-                                    Number(assignment.jilid) >= 7 && (
-                                      <span className="text-[11px] text-[#646970]">
-                                        {getJilidLabel(
-                                          Number(assignment.jilid)
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          void handleDelete(assignment)
+                                        }
+                                        disabled={
+                                          deletingId !== null ||
+                                          submitting
+                                        }
+                                        title="Hapus penugasan"
+                                        aria-label={`Hapus penugasan ${subjectName}`}
+                                        className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-sm border border-red-200 bg-white px-3 text-xs font-semibold text-red-600 transition hover:border-red-300 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                                      >
+                                        {deletingId === assignment.id ? (
+                                          <Loader2
+                                            size={14}
+                                            className="animate-spin"
+                                          />
+                                        ) : (
+                                          <Trash2 size={14} />
                                         )}
-                                      </span>
-                                    )}
-                                </div>
-                              ) : (
-                                <span className="inline-flex items-center rounded-sm border border-[#c3c4c7] bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-600">
-                                  {assignment.className
-                                    ? `Kelas ${assignment.className}`
-                                    : 'Kelas belum diatur'}
-                                </span>
-                              )}
-                            </td>
-
-                            {/* AKSI */}
-
-                            <td className="px-4 py-4 text-center">
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  void handleDelete(assignment)
-                                }
-                                disabled={
-                                  deletingId !== null ||
-                                  submitting
-                                }
-                                title="Hapus penugasan"
-                                aria-label={`Hapus penugasan ${subjectName}`}
-                                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-sm border border-red-200 bg-white px-3 text-xs font-semibold text-red-600 transition hover:border-red-300 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
-                              >
-                                {deletingId === assignment.id ? (
-                                  <Loader2
-                                    size={14}
-                                    className="animate-spin"
-                                  />
-                                ) : (
-                                  <Trash2 size={14} />
-                                )}
-
-                                <span>
-                                  {deletingId === assignment.id
-                                    ? 'Menghapus'
-                                    : 'Hapus'}
-                                </span>
-                              </button>
-                            </td>
-
-                          </tr>
-                        );
-                      })}
-
-                    </tbody>
-
-                  </table>
+                                        <span>
+                                          {deletingId === assignment.id
+                                            ? 'Menghapus'
+                                            : 'Hapus'}
+                                        </span>
+                                      </button>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>
