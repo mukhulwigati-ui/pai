@@ -50,13 +50,12 @@ function normalizeClassName(
 function normalizeStudentId(
   value: unknown
 ): number | null {
-  const studentId =
-    Number(value);
+  if (typeof value !== 'number' && typeof value !== 'string') return null;
+  if (typeof value === 'string' && !/^\d+$/.test(value.trim())) return null;
+  const studentId = Number(value);
 
   if (
-    !Number.isInteger(
-      studentId
-    ) ||
+    !Number.isSafeInteger(studentId) ||
     studentId <= 0
   ) {
     return null;
@@ -473,6 +472,10 @@ export async function POST(
         continue;
       }
 
+      if (typeof item?.note !== 'string') {
+        errors.push({ row, studentId, message: 'Catatan harus berupa teks.' });
+        continue;
+      }
       const note =
         normalizeNote(
           item?.note
