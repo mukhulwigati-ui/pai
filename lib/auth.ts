@@ -1,3 +1,4 @@
+import prisma from '@/lib/prisma';
 import { cookies } from 'next/headers';
 import jwt from 'jsonwebtoken';
 
@@ -72,13 +73,16 @@ export async function getAuthUser(): Promise<AuthUser | null> {
       return null;
     }
 
+    const account = await prisma.teacher.findUnique({
+      where: { id },
+      select: { id: true, identity_number: true, fullname: true, role: true, status: true },
+    });
+    if (!account || String(account.status).trim().toLowerCase() !== 'aktif') return null;
     return {
-      id,
-      identity_number: String(
-        decoded.identity_number ?? ''
-      ).trim(),
-      fullname: String(decoded.fullname ?? '').trim(),
-      role,
+      id: account.id,
+      identity_number: account.identity_number,
+      fullname: account.fullname,
+      role: normalizeRole(account.role),
     };
   } catch {
     return null;
