@@ -677,13 +677,15 @@ export async function DELETE(
        DELETE
     -------------------------------------------------------- */
 
-    await prisma.teacher.delete(
-      {
-        where: {
-          id: teacherId,
-        },
-      }
-    );
+    const deleted = await prisma.teacher.deleteMany({
+      where: {
+        id: teacherId,
+        role: { not: { equals: 'ADMIN', mode: 'insensitive' } },
+        assignments: { none: {} },
+        halaqahs: { none: {} },
+      },
+    });
+    if (!deleted.count) return NextResponse.json({ success: false, message: 'Guru masih memiliki penugasan atau riwayat halaqah, atau akun tidak dapat dihapus. Nonaktifkan akun sebagai gantinya.' }, { status: 409 });
 
     return NextResponse.json(
       {
