@@ -97,6 +97,9 @@ type Assessment = {
   id?: number;
   studentId: number;
   tpId?: number | null;
+  subjectId?: number | null;
+  academicYear?: string | null;
+  semester?: number | null;
   score: number;
   type: string;
 
@@ -1081,6 +1084,13 @@ export default function AssessmentPage() {
       isTartili, selectedHalaqah,
     ]);
 
+  const matchesSpecialAssessment = (assessment: Assessment, targetType: TargetType) =>
+    assessment.tpId == null &&
+    assessment.subjectId === Number(selectedSubjectId) &&
+    assessment.academicYear === academicYear &&
+    assessment.semester === activeSemester &&
+    (assessment.type === `${targetType}_ORAL` || assessment.type === `${targetType}_WRITTEN`);
+
   /* ==========================================================
      PROGRESS PENILAIAN
   ========================================================== */
@@ -1161,12 +1171,9 @@ export default function AssessmentPage() {
               (
                 assessment
               ) =>
-                assessment.studentId ===
-                  student.id &&
-                String(
-                  assessment.type
-                ).toUpperCase() ===
-                  `${targetType}_ORAL`
+                assessment.studentId === student.id &&
+                matchesSpecialAssessment(assessment, targetType) &&
+                assessment.type === `${targetType}_ORAL`
             );
 
           hasWritten =
@@ -1174,12 +1181,9 @@ export default function AssessmentPage() {
               (
                 assessment
               ) =>
-                assessment.studentId ===
-                  student.id &&
-                String(
-                  assessment.type
-                ).toUpperCase() ===
-                  `${targetType}_WRITTEN`
+                assessment.studentId === student.id &&
+                matchesSpecialAssessment(assessment, targetType) &&
+                assessment.type === `${targetType}_WRITTEN`
             );
         }
 
@@ -1302,12 +1306,9 @@ export default function AssessmentPage() {
               (
                 assessment
               ) =>
-                assessment.studentId ===
-                  student.id &&
-                String(
-                  assessment.type
-                ).toUpperCase() ===
-                  `${targetType}_ORAL`
+                assessment.studentId === student.id &&
+                matchesSpecialAssessment(assessment, targetType) &&
+                assessment.type === `${targetType}_ORAL`
             );
 
           foundWritten =
@@ -1315,12 +1316,9 @@ export default function AssessmentPage() {
               (
                 assessment
               ) =>
-                assessment.studentId ===
-                  student.id &&
-                String(
-                  assessment.type
-                ).toUpperCase() ===
-                  `${targetType}_WRITTEN`
+                assessment.studentId === student.id &&
+                matchesSpecialAssessment(assessment, targetType) &&
+                assessment.type === `${targetType}_WRITTEN`
             );
         }
 
@@ -1441,6 +1439,9 @@ export default function AssessmentPage() {
           payload: {
             studentId: number;
             tpId?: number;
+            subjectId?: number;
+            academicYear?: string;
+            semester?: number;
             score: number;
             type: string;
           };
@@ -1505,6 +1506,10 @@ export default function AssessmentPage() {
                   ? 'ORAL'
                   : `${activeTarget.targetType}_ORAL`,
 
+              ...(activeTarget.targetType !== 'TP' ? {
+                subjectId: Number(selectedSubjectId), academicYear, semester: activeSemester,
+              } : {}),
+
               ...(activeTarget.targetType ===
                 'TP' &&
               activeTarget.data
@@ -1563,6 +1568,10 @@ export default function AssessmentPage() {
                 'TP'
                   ? 'WRITTEN'
                   : `${activeTarget.targetType}_WRITTEN`,
+
+              ...(activeTarget.targetType !== 'TP' ? {
+                subjectId: Number(selectedSubjectId), academicYear, semester: activeSemester,
+              } : {}),
 
               ...(activeTarget.targetType ===
                 'TP' &&
