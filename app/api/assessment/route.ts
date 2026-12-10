@@ -565,6 +565,12 @@ export async function POST(
       if (!tp || tp.cp.subject.level !== SCHOOL_LEVEL || !VALID_SEMESTERS.includes(tp.cp.semester)) {
         return errorResponse('Tujuan Pembelajaran tidak valid.', 400);
       }
+      const activeSettings = await prisma.systemSetting.findFirst({ orderBy: { id: 'asc' } });
+      const semesterLabel = String(activeSettings?.semester ?? '').trim().toLowerCase();
+      const configuredSemester = ['ganjil', '1', 'semester 1'].includes(semesterLabel) ? 1 : ['genap', '2', 'semester 2'].includes(semesterLabel) ? 2 : null;
+      if (!configuredSemester || tp.cp.semester !== configuredSemester) {
+        return errorResponse('TP tidak sesuai semester aktif pada Pengaturan sekolah.', 400);
+      }
       if (tp.cp.subject.name.trim().toLowerCase() === "tahfidz al qur'an") {
         if (!['ORAL', 'TP_ORAL', 'WRITTEN', 'TP_WRITTEN'].includes(type)) return errorResponse('Nilai Tahfidz harus menggunakan TP surah.', 400);
         const settings = await prisma.systemSetting.findFirst({ orderBy: { id: 'asc' } });
