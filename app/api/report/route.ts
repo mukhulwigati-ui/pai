@@ -248,6 +248,11 @@ function calculateFinalScore(
     return null;
   }
 
+  if (tpScores.length === 0) {
+    const available = [data.hasSts ? data.sts : null, data.hasSas ? data.sas : null].filter((score): score is number => score !== null);
+    return Math.round(available.reduce((sum, score) => sum + score, 0) / available.length);
+  }
+
   const totalTP =
     tpScores.reduce(
       (
@@ -388,10 +393,14 @@ export async function GET(
         DEFAULT_SETTINGS.principalName,
     };
 
-    const activeSemester =
-      getSemesterNumber(
-        settings.semester
-      );
+    const activeSemester = getSemesterNumber(settings.semester);
+    const yearMatch = /^(\d{4})\/(\d{4})$/.exec(settings.academicYear.trim());
+    if (!yearMatch || Number(yearMatch[2]) !== Number(yearMatch[1]) + 1) {
+      return errorResponse('Tahun ajaran tidak valid.', 400);
+    }
+    const startYear = Number(yearMatch[1]);
+    const attendanceStart = new Date(Date.UTC(startYear + (activeSemester === 2 ? 1 : 0), activeSemester === 2 ? 0 : 6, 1));
+    const attendanceEnd = new Date(Date.UTC(startYear + 1, activeSemester === 2 ? 6 : 0, 1));
 
     /* --------------------------------------------------------
        STUDENT
@@ -432,7 +441,7 @@ export async function GET(
           homeroomNote:
             true,
 
-          attendances: { select: { status: true } },
+          attendances: { where: { date: { gte: attendanceStart, lt: attendanceEnd } }, select: { status: true } },
         },
       });
 
