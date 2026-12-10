@@ -59,13 +59,12 @@ function normalizeClassName(
 function normalizeStudentId(
   value: unknown
 ): number | null {
-  const studentId =
-    Number(value);
+  if (typeof value !== 'number' && typeof value !== 'string') return null;
+  if (typeof value === 'string' && !/^\d+$/.test(value.trim())) return null;
+  const studentId = Number(value);
 
   if (
-    !Number.isInteger(
-      studentId
-    ) ||
+    !Number.isSafeInteger(studentId) ||
     studentId <= 0
   ) {
     return null;
@@ -85,6 +84,7 @@ function isValidPredicate(
 function normalizePredicate(
   value: unknown
 ): PersonalityPredicate | null {
+  if (typeof value !== 'string') return null;
   const normalized =
     normalizeText(
       value
