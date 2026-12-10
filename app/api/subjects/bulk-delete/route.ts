@@ -16,12 +16,11 @@ function normalizeIds(
   }
 
   const ids = value
-    .map((item) =>
-      Number(item)
-    )
+    .filter(item => typeof item === 'number' || (typeof item === 'string' && /^\d+$/.test(item.trim())))
+    .map(item => Number(item))
     .filter(
       (item) =>
-        Number.isInteger(item) &&
+        Number.isSafeInteger(item) &&
         item > 0
     );
 
@@ -55,9 +54,7 @@ export async function POST(
        VALIDASI
     -------------------------------------------------------- */
 
-    if (
-      ids.length === 0
-    ) {
+    if (!Array.isArray(body?.ids) || body.ids.some((item: unknown) => normalizeIds([item]).length !== 1) || ids.length === 0) {
       return NextResponse.json(
         {
           success: false,
