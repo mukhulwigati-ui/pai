@@ -1,210 +1,12 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import jwt from 'jsonwebtoken';
+import { requireAdmin } from '@/lib/auth';
 
 /* ============================================================
    KONFIGURASI
 ============================================================ */
 
-const JWT_SECRET = process.env.JWT_SECRET;
-
 const SCHOOL_LEVEL = 'SD';
-
-/* ============================================================
-   TYPE JWT
-============================================================ */
-
-type JwtPayload = {
-  id: number;
-  identity_number: string;
-  fullname: string;
-  role: string;
-};
-
-/* ============================================================
-   HELPER: AMBIL TOKEN DARI COOKIE
-============================================================ */
-
-function getTokenFromRequest(
-  request: Request
-): string | null {
-  const cookieHeader =
-    request.headers.get('cookie') || '';
-
-  const tokenMatch =
-    cookieHeader.match(
-      /(?:^|;\s*)token=([^;]+)/
-    );
-
-  if (!tokenMatch) {
-    return null;
-  }
-
-  try {
-    return decodeURIComponent(
-      tokenMatch[1]
-    );
-  } catch {
-    return tokenMatch[1];
-  }
-}
-
-/* ============================================================
-   HELPER: VERIFIKASI LOGIN
-============================================================ */
-
-function verifyUser(
-  request: Request
-) {
-  if (!JWT_SECRET) {
-    console.error(
-      'JWT_SECRET belum tersedia di environment.'
-    );
-
-    return {
-      success: false as const,
-
-      response:
-        NextResponse.json(
-          {
-            success: false,
-            message:
-              'Konfigurasi server belum lengkap.',
-          },
-          {
-            status: 500,
-          }
-        ),
-    };
-  }
-
-  const token =
-    getTokenFromRequest(request);
-
-  if (!token) {
-    return {
-      success: false as const,
-
-      response:
-        NextResponse.json(
-          {
-            success: false,
-            message:
-              'Anda belum login. Silakan login terlebih dahulu.',
-          },
-          {
-            status: 401,
-          }
-        ),
-    };
-  }
-
-  try {
-    const decoded =
-      jwt.verify(
-        token,
-        JWT_SECRET
-      ) as JwtPayload;
-
-    const role = String(
-      decoded?.role || ''
-    )
-      .trim()
-      .toUpperCase();
-
-    if (
-      role !== 'ADMIN' &&
-      role !== 'TEACHER'
-    ) {
-      return {
-        success: false as const,
-
-        response:
-          NextResponse.json(
-            {
-              success: false,
-              message:
-                'Akses ditolak.',
-            },
-            {
-              status: 403,
-            }
-          ),
-      };
-    }
-
-    return {
-      success: true as const,
-
-      user: {
-        ...decoded,
-        role,
-      },
-    };
-  } catch (error) {
-    console.error(
-      'JWT verification error:',
-      error
-    );
-
-    return {
-      success: false as const,
-
-      response:
-        NextResponse.json(
-          {
-            success: false,
-            message:
-              'Sesi login tidak valid atau sudah kedaluwarsa.',
-          },
-          {
-            status: 401,
-          }
-        ),
-    };
-  }
-}
-
-/* ============================================================
-   HELPER: ADMIN ONLY
-============================================================ */
-
-function verifyAdmin(
-  request: Request
-) {
-  const auth =
-    verifyUser(request);
-
-  if (!auth.success) {
-    return auth;
-  }
-
-  if (
-    auth.user.role !== 'ADMIN'
-  ) {
-    return {
-      success: false as const,
-
-      response:
-        NextResponse.json(
-          {
-            success: false,
-            message:
-              'Akses ditolak. Fitur ini hanya dapat digunakan oleh Administrator.',
-          },
-          {
-            status: 403,
-          }
-        ),
-    };
-  }
-
-  return auth;
-}
-
-/* ============================================================
-   HELPER: NORMALISASI ID
-============================================================ */
 
 function normalizeIds(
   value: unknown
@@ -237,12 +39,8 @@ function normalizeIds(
 export async function POST(
   request: Request
 ) {
-  const auth =
-    verifyAdmin(request);
-
-  if (!auth.success) {
-    return auth.response;
-  }
+  const auth = await requireAdmin();
+  if (!auth.authorized) return NextResponse.json({ success: false, message: auth.message }, { status: auth.status });
 
   try {
     const body =
@@ -323,6 +121,8 @@ export async function POST(
        HAPUS
     -------------------------------------------------------- */
 
+    const protectedSubject = await prisma.subject.findFirst({ where: { id: { in: validIds }, OR: [{ assessments: { some: {} } }, { cps: { some: {} } }, { assignments: { some: {} } }] }, select: { name: true } });
+    if (protectedSubject) return NextResponse.json({ success: false, message: `Mata pelajaran ${protectedSubject.name} masih memiliki data akademik dan tidak dapat dihapus.` }, { status: 409 });
     const result =
       await prisma.subject.deleteMany(
         {
