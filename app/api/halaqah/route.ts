@@ -387,7 +387,7 @@ export async function POST(request: Request) {
         if (id !== undefined) {
           const existing = await tx.halaqah.findUnique({
             where: { id },
-            select: { id: true },
+            select: { id: true, academicYear: true, semester: true, active: true },
           });
 
           if (!existing) {
@@ -395,6 +395,9 @@ export async function POST(request: Request) {
               'Halaqah tidak ditemukan.',
               404
             );
+          }
+          if (!existing.active || existing.academicYear.trim() !== cleanYear || existing.semester !== semester) {
+            throw new ValidationError('Halaqah nonaktif atau dari periode lama tidak dapat diubah. Buat halaqah baru untuk periode aktif.', 409);
           }
         }
 
