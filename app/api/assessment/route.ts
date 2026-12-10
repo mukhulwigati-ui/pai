@@ -244,6 +244,8 @@ export async function GET() {
               tpId:
                 null,
 
+              subjectId: { not: null },
+
               type: {
                 in: [
                   'STS_ORAL',
@@ -404,6 +406,11 @@ export async function POST(
         body?.type
       );
 
+    const specialAssessment = type.startsWith('STS_') || type.startsWith('SAS_');
+    const subjectId = specialAssessment ? toPositiveInteger(body?.subjectId) : null;
+    const academicYear = specialAssessment ? normalizeText(body?.academicYear) : null;
+    const semester = specialAssessment ? toPositiveInteger(body?.semester) : null;
+
     /* --------------------------------------------------------
        VALIDASI DASAR
     -------------------------------------------------------- */
@@ -429,6 +436,10 @@ export async function POST(
       return errorResponse(
         'Jenis asesmen tidak valid.'
       );
+    }
+
+    if (specialAssessment && (!subjectId || !academicYear || !semester || !VALID_SEMESTERS.includes(semester))) {
+      return errorResponse('Mata pelajaran, tahun ajaran, dan semester wajib dipilih untuk STS/SAS.');
     }
 
     /* --------------------------------------------------------
@@ -572,6 +583,17 @@ export async function POST(
       }
     }
 
+    if (specialAssessment) {
+      const subject = await prisma.subject.findFirst({ where: { id: subjectId!, level: SCHOOL_LEVEL }, select: { id: true } });
+      if (!subject) return errorResponse('Mata pelajaran untuk STS/SAS tidak valid.');
+      const settings = await prisma.systemSetting.findFirst({ orderBy: { id: 'asc' } });
+      const activeYear = normalizeText(settings?.academicYear);
+      const activeSemester = /genap|2/i.test(settings?.semester || '') ? 2 : 1;
+      if (academicYear !== activeYear || semester !== activeSemester) {
+        return errorResponse('Periode STS/SAS tidak sesuai pengaturan akademik aktif.');
+      }
+    }
+
     /* --------------------------------------------------------
        CARI NILAI LAMA
     -------------------------------------------------------- */
@@ -585,6 +607,7 @@ export async function POST(
             finalTpId,
 
           type,
+          ...(specialAssessment ? { subjectId, academicYear, semester } : {}),
         },
 
         select: {
@@ -610,6 +633,7 @@ export async function POST(
 
           data: {
             score,
+            ...(specialAssessment ? { subjectId, academicYear, semester } : {}),
 
             /*
              * Pastikan tpId juga konsisten.
@@ -664,6 +688,7 @@ export async function POST(
             score,
 
             type,
+            ...(specialAssessment ? { subjectId, academicYear, semester } : {}),
           },
 
           include: {
