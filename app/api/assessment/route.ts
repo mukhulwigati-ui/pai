@@ -62,13 +62,12 @@ function normalizeType(
 function toPositiveInteger(
   value: unknown
 ): number | null {
-  const numberValue =
-    Number(value);
+  if (typeof value !== 'number' && typeof value !== 'string') return null;
+  if (typeof value === 'string' && !/^\d+$/.test(value.trim())) return null;
+  const numberValue = Number(value);
 
   if (
-    !Number.isInteger(
-      numberValue
-    ) ||
+    !Number.isSafeInteger(numberValue) ||
     numberValue <= 0
   ) {
     return null;
