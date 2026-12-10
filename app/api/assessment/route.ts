@@ -80,8 +80,10 @@ function toPositiveInteger(
 function toScore(
   value: unknown
 ): number | null {
-  const score =
-    Number(value);
+  if (typeof value !== 'number' && typeof value !== 'string') return null;
+  if (typeof value === 'string' && value.trim() === '') return null;
+  const score = Number(value);
+  if (!Number.isInteger(score)) return null;
 
   if (
     !Number.isFinite(
