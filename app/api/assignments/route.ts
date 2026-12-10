@@ -15,7 +15,7 @@ const MAX_GRADE = 6;
 const MIN_JILID = 1;
 const MAX_JILID = 8;
 
-const DEFAULT_ACADEMIC_YEAR = '2026/2027';
+
 
 /* ============================================================
    HELPER
@@ -397,6 +397,10 @@ export async function POST(request: Request) {
        Guru + Mapel + Kelas
     -------------------------------------------------------- */
 
+    const settings = await prisma.systemSetting.findFirst({ orderBy: { id: 'asc' }, select: { academicYear: true } });
+    const academicYear = settings?.academicYear?.trim() || '';
+    if (!/^\d{4}\/\d{4}$/.test(academicYear) || Number(academicYear.slice(5)) !== Number(academicYear.slice(0,4)) + 1) return jsonError('Tahun ajaran aktif belum valid. Periksa Pengaturan sekolah.', 400);
+
     const duplicateWhere = isTartili
       ? {
           teacherId,
@@ -411,7 +415,7 @@ export async function POST(request: Request) {
 
     const existingAssignment =
       await prisma.assignment.findFirst({
-        where: duplicateWhere,
+        where: { ...duplicateWhere, academicYear },
         select: {
           id: true,
           academicYear: true,
@@ -444,7 +448,7 @@ export async function POST(request: Request) {
           ? jilid
           : null,
 
-        academicYear: DEFAULT_ACADEMIC_YEAR,
+        academicYear,
       },
 
       include: assignmentInclude,
