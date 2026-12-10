@@ -1,78 +1,14 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import jwt from 'jsonwebtoken';
-
-const JWT_SECRET = process.env.JWT_SECRET;
-
-type JwtPayload = {
-  id: number;
-  identity_number: string;
-  fullname: string;
-  role: string;
-};
-
-/* ============================================================
-   HELPER: VERIFIKASI LOGIN
-============================================================ */
-
-function verifyAuth(request: Request) {
-  if (!JWT_SECRET) {
-    return {
-      success: false as const,
-      response: NextResponse.json(
-        { success: false, message: 'Konfigurasi server belum lengkap.' },
-        { status: 500 }
-      ),
-    };
-  }
-
-  const cookieHeader = request.headers.get('cookie') || '';
-  const tokenMatch = cookieHeader.match(/(?:^|;\s*)token=([^;]+)/);
-  const token = tokenMatch ? decodeURIComponent(tokenMatch[1]) : null;
-
-  if (!token) {
-    return {
-      success: false as const,
-      response: NextResponse.json(
-        { success: false, message: 'Anda belum login. Silakan login terlebih dahulu.' },
-        { status: 401 }
-      ),
-    };
-  }
-
-  try {
-    const decoded = jwt.verify(token, JWT_SECRET) as JwtPayload;
-    const role = String(decoded.role || '').toUpperCase();
-
-    if (!['ADMIN', 'TEACHER'].includes(role)) {
-      return {
-        success: false as const,
-        response: NextResponse.json(
-          { success: false, message: 'Akses ditolak.' },
-          { status: 403 }
-        ),
-      };
-    }
-
-    return { success: true as const, user: decoded };
-  } catch (error) {
-    return {
-      success: false as const,
-      response: NextResponse.json(
-        { success: false, message: 'Sesi login tidak valid.' },
-        { status: 401 }
-      ),
-    };
-  }
-}
+import { requireRoles, requireAdmin } from '@/lib/auth';
 
 /* ============================================================
    GET /api/subjects
 ============================================================ */
 
 export async function GET(request: Request) {
-  const auth = verifyAuth(request);
-  if (!auth.success) return auth.response;
+  const auth = await requireRoles(['ADMIN', 'TEACHER']);
+  if (!auth.authorized) return NextResponse.json({success:false,message:auth.message},{status:auth.status});
 
   try {
     const url = new URL(request.url);
@@ -98,15 +34,8 @@ export async function GET(request: Request) {
 ============================================================ */
 
 export async function POST(request: Request) {
-  const auth = verifyAuth(request);
-  if (!auth.success) return auth.response;
-
-  if (String(auth.user.role).toUpperCase() !== 'ADMIN') {
-    return NextResponse.json(
-      { success: false, message: 'Hanya Administrator yang dapat menambahkan mata pelajaran.' },
-      { status: 403 }
-    );
-  }
+  const auth = await requireAdmin();
+  if (!auth.authorized) return NextResponse.json({success:false,message:auth.message},{status:auth.status});
 
   try {
     const body = await request.json();

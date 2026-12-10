@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import jwt from 'jsonwebtoken';
+import { requireRoles, requireAdmin } from '@/lib/auth';
 
 /* ============================================================
    KONFIGURASI
 ============================================================ */
 
-const JWT_SECRET = process.env.JWT_SECRET;
+
 
 const SCHOOL_LEVEL = 'SD';
 
@@ -14,12 +14,7 @@ const SCHOOL_LEVEL = 'SD';
    TYPE JWT
 ============================================================ */
 
-type JwtPayload = {
-  id: number;
-  identity_number: string;
-  fullname: string;
-  role: string;
-};
+
 
 /* ============================================================
    TYPE PARAMS
@@ -35,184 +30,19 @@ type RouteContext = {
    HELPER: TOKEN
 ============================================================ */
 
-function getTokenFromRequest(
-  request: Request
-): string | null {
-  const cookieHeader =
-    request.headers.get('cookie') || '';
-
-  const tokenMatch =
-    cookieHeader.match(
-      /(?:^|;\s*)token=([^;]+)/
-    );
-
-  if (!tokenMatch) {
-    return null;
-  }
-
-  try {
-    return decodeURIComponent(
-      tokenMatch[1]
-    );
-  } catch {
-    return tokenMatch[1];
-  }
-}
-
 /* ============================================================
    HELPER: VERIFIKASI USER
    ADMIN + TEACHER BOLEH MEMBACA
 ============================================================ */
 
-function verifyUser(
-  request: Request
-) {
-  if (!JWT_SECRET) {
-    console.error(
-      'JWT_SECRET belum tersedia di environment.'
-    );
-
-    return {
-      success: false as const,
-
-      response:
-        NextResponse.json(
-          {
-            success: false,
-            message:
-              'Konfigurasi server belum lengkap.',
-          },
-          {
-            status: 500,
-          }
-        ),
-    };
-  }
-
-  const token =
-    getTokenFromRequest(request);
-
-  if (!token) {
-    return {
-      success: false as const,
-
-      response:
-        NextResponse.json(
-          {
-            success: false,
-            message:
-              'Anda belum login. Silakan login terlebih dahulu.',
-          },
-          {
-            status: 401,
-          }
-        ),
-    };
-  }
-
-  try {
-    const decoded =
-      jwt.verify(
-        token,
-        JWT_SECRET
-      ) as JwtPayload;
-
-    const role = String(
-      decoded?.role || ''
-    )
-      .trim()
-      .toUpperCase();
-
-    if (
-      role !== 'ADMIN' &&
-      role !== 'TEACHER'
-    ) {
-      return {
-        success: false as const,
-
-        response:
-          NextResponse.json(
-            {
-              success: false,
-              message:
-                'Akses ditolak.',
-            },
-            {
-              status: 403,
-            }
-          ),
-      };
-    }
-
-    return {
-      success: true as const,
-
-      user: {
-        ...decoded,
-        role,
-      },
-    };
-  } catch (error) {
-    console.error(
-      'JWT verification error:',
-      error
-    );
-
-    return {
-      success: false as const,
-
-      response:
-        NextResponse.json(
-          {
-            success: false,
-            message:
-              'Sesi login tidak valid atau sudah kedaluwarsa.',
-          },
-          {
-            status: 401,
-          }
-        ),
-    };
-  }
+async function verifyUser() {
+  const auth = await requireRoles(['ADMIN', 'TEACHER']);
+  return auth.authorized ? { success: true as const, user: auth.user } : { success: false as const, response: NextResponse.json({success:false,message:auth.message},{status:auth.status}) };
 }
-
-/* ============================================================
-   HELPER: ADMIN ONLY
-============================================================ */
-
-function verifyAdmin(
-  request: Request
-) {
-  const auth =
-    verifyUser(request);
-
-  if (!auth.success) {
-    return auth;
-  }
-
-  if (
-    auth.user.role !== 'ADMIN'
-  ) {
-    return {
-      success: false as const,
-
-      response:
-        NextResponse.json(
-          {
-            success: false,
-            message:
-              'Akses ditolak. Fitur ini hanya dapat digunakan oleh Administrator.',
-          },
-          {
-            status: 403,
-          }
-        ),
-    };
-  }
-
-  return auth;
+async function verifyAdmin() {
+  const auth = await requireAdmin();
+  return auth.authorized ? { success: true as const, user: auth.user } : { success: false as const, response: NextResponse.json({success:false,message:auth.message},{status:auth.status}) };
 }
-
 /* ============================================================
    HELPER: ID
 ============================================================ */
@@ -261,8 +91,7 @@ export async function GET(
   request: Request,
   context: RouteContext
 ) {
-  const auth =
-    verifyUser(request);
+  const auth = await verifyUser();
 
   if (!auth.success) {
     return auth.response;
@@ -349,8 +178,7 @@ export async function PUT(
   request: Request,
   context: RouteContext
 ) {
-  const auth =
-    verifyAdmin(request);
+  const auth = await verifyAdmin();
 
   if (!auth.success) {
     return auth.response;
@@ -558,8 +386,7 @@ export async function DELETE(
   request: Request,
   context: RouteContext
 ) {
-  const auth =
-    verifyAdmin(request);
+  const auth = await verifyAdmin();
 
   if (!auth.success) {
     return auth.response;
@@ -616,13 +443,15 @@ export async function DELETE(
        DELETE
     -------------------------------------------------------- */
 
-    await prisma.subject.delete(
+    const deleted = await prisma.subject.deleteMany(
       {
         where: {
           id: subjectId,
+          assessments: { none: {} }, cps: { none: {} }, assignments: { none: {} },
         },
       }
     );
+    if (!deleted.count) return NextResponse.json({success:false,message:'Mata pelajaran masih digunakan atau sudah tidak tersedia.'},{status:409});
 
     return NextResponse.json(
       {
