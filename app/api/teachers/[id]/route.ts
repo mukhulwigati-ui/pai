@@ -680,7 +680,7 @@ export async function DELETE(
     const deleted = await prisma.teacher.deleteMany({
       where: {
         id: teacherId,
-        role: { not: { equals: 'ADMIN', mode: 'insensitive' } },
+        role: { equals: existingTeacher.role },
         assignments: { none: {} },
         halaqahs: { none: {} },
       },
