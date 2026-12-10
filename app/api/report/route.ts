@@ -407,6 +407,7 @@ export async function GET(
         include: {
           assessments: {
             include: {
+              subject: true,
               tp: {
                 include: {
                   cp: {
@@ -857,6 +858,35 @@ export async function GET(
         subjectScore.WRITTEN
           .hasSas =
           true;
+      }
+    }
+
+    // STS/SAS baru memiliki mapel dan periode sendiri, tanpa TP.
+    for (const assessment of assessments) {
+      const subject = assessment.subject;
+      if (assessment.tpId !== null || !subject ||
+          assessment.academicYear !== settings.academicYear ||
+          assessment.semester !== activeSemester ||
+          normalizeUpper(subject.level) !== SCHOOL_LEVEL ||
+          isTartili(subject.name)) continue;
+
+      const type = normalizeUpper(assessment.type);
+      if (!['STS_ORAL', 'STS_WRITTEN', 'SAS_ORAL', 'SAS_WRITTEN'].includes(type)) continue;
+      const score = normalizeScore(assessment.score);
+      const subjectName = normalizeText(subject.name);
+      if (score === null || !subjectName) continue;
+
+      const categories = subjectMap[subjectName] ??= {
+        ORAL: createEmptyCategory(),
+        WRITTEN: createEmptyCategory(),
+      };
+      const category = type.endsWith('_ORAL') ? categories.ORAL : categories.WRITTEN;
+      if (type.startsWith('STS_')) {
+        category.sts = score;
+        category.hasSts = true;
+      } else {
+        category.sas = score;
+        category.hasSas = true;
       }
     }
 
