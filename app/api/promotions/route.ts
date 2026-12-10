@@ -752,8 +752,12 @@ export async function POST(
         async (
           tx
         ) => {
-          const promotions =
-            [];
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(74321002)`;
+          const existing = await tx.studentPromotion.findFirst({ where: { studentId: { in: studentIds }, academicYear } });
+          if (existing) throw new Error('PROMOTION_ALREADY_RECORDED');
+          const currentStudents = await tx.student.count({ where: { id: { in: studentIds }, class_name: sourceClass.name } });
+          if (currentStudents !== studentIds.length) throw new Error('PROMOTION_CLASS_CHANGED');
+          const promotions = [];
 
           for (
             const student of students
@@ -945,6 +949,9 @@ export async function POST(
   } catch (
     error: unknown
   ) {
+    if (error instanceof Error && ['PROMOTION_ALREADY_RECORDED', 'PROMOTION_CLASS_CHANGED'].includes(error.message)) {
+      return errorResponse('Riwayat kenaikan kelas sudah tercatat atau kelas siswa berubah. Muat ulang data sebelum melanjutkan.', 409);
+    }
     console.error(
       'POST /api/promotions ERROR:',
       error
