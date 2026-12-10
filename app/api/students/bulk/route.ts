@@ -154,10 +154,7 @@ export async function POST(
     const activeClasses =
       classRooms.filter(
         (item) =>
-          String(
-            item.status || ''
-          ).toLowerCase() !==
-          'tidak aktif'
+          String(item.status || '').trim().toLowerCase() === 'aktif'
       );
 
     const classMap =
@@ -181,6 +178,7 @@ export async function POST(
        COUNTER
     -------------------------------------------------------- */
 
+    const seenNisn = new Set<string>();
     let createdCount = 0;
     let updatedCount = 0;
     let skippedCount = 0;
@@ -331,6 +329,13 @@ export async function POST(
            CEK APAKAH SISWA SUDAH ADA
         ---------------------------------------------------- */
 
+        if (seenNisn.has(nisn)) {
+          skippedCount++;
+          errors.push({ row: rowNumber, nisn, message: 'NISN duplikat dalam berkas impor.' });
+          continue;
+        }
+        seenNisn.add(nisn);
+
         const existingStudent =
           await prisma.student.findUnique({
             where: {
@@ -358,18 +363,14 @@ export async function POST(
             data: {
               fullname,
 
-              birth_info:
-                birth_info ||
-                null,
+              ...(birth_info ? { birth_info } : {}),
 
               class_name:
                 validClassName,
 
               gender,
 
-              address:
-                address ||
-                null,
+              ...(address ? { address } : {}),
             },
           });
 
