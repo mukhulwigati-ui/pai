@@ -30,6 +30,7 @@ model Subject {
 
   assignments Assignment[]
   cps         CP[]
+  assessments Assessment[]
 
   @@unique([name, level])
   @@index([level])
@@ -91,16 +92,21 @@ model Assessment {
   id        Int    @id @default(autoincrement())
   studentId Int
   tpId      Int?
+  subjectId Int?
+  academicYear String?
+  semester  Int?
   score     Int
   type      String
 
   student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
   tp      TP?     @relation(fields: [tpId], references: [id], onDelete: Cascade)
+  subject Subject? @relation(fields: [subjectId], references: [id], onDelete: Restrict)
 
   @@unique([studentId, tpId, type])
   @@index([studentId])
   @@index([tpId])
   @@index([type])
+  @@index([studentId, subjectId, academicYear, semester, type])
 }
 
 model Tahfidz {
