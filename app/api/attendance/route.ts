@@ -1077,14 +1077,6 @@ export async function POST(
             data: {
               status:
                 item.status,
-
-              date:
-                targetDate,
-
-              className:
-                classRoom.name,
-
-              day,
             },
 
             include: {
