@@ -14,12 +14,7 @@ const SCHOOL_LEVEL = 'SD';
    TYPE JWT
 ============================================================ */
 
-type JwtPayload = {
-  id: number;
-  identity_number: string;
-  fullname: string;
-  role: string;
-};
+
 
 /* ============================================================
    TYPE PARAMS
@@ -35,40 +30,16 @@ type RouteContext = {
    HELPER: TOKEN
 ============================================================ */
 
-function getTokenFromRequest(
-  request: Request
-): string | null {
-  const cookieHeader =
-    request.headers.get('cookie') || '';
-
-  const tokenMatch =
-    cookieHeader.match(
-      /(?:^|;\s*)token=([^;]+)/
-    );
-
-  if (!tokenMatch) {
-    return null;
-  }
-
-  try {
-    return decodeURIComponent(
-      tokenMatch[1]
-    );
-  } catch {
-    return tokenMatch[1];
-  }
-}
-
 /* ============================================================
    HELPER: VERIFIKASI USER
    ADMIN + TEACHER BOLEH MEMBACA
 ============================================================ */
 
-async function verifyUser(request: Request) {
+async function verifyUser() {
   const auth = await requireRoles(['ADMIN', 'TEACHER']);
   return auth.authorized ? { success: true as const, user: auth.user } : { success: false as const, response: NextResponse.json({success:false,message:auth.message},{status:auth.status}) };
 }
-async function verifyAdmin(request: Request) {
+async function verifyAdmin() {
   const auth = await requireAdmin();
   return auth.authorized ? { success: true as const, user: auth.user } : { success: false as const, response: NextResponse.json({success:false,message:auth.message},{status:auth.status}) };
 }
@@ -120,7 +91,7 @@ export async function GET(
   request: Request,
   context: RouteContext
 ) {
-  const auth = await verifyUser(request);
+  const auth = await verifyUser();
 
   if (!auth.success) {
     return auth.response;
@@ -207,7 +178,7 @@ export async function PUT(
   request: Request,
   context: RouteContext
 ) {
-  const auth = await verifyAdmin(request);
+  const auth = await verifyAdmin();
 
   if (!auth.success) {
     return auth.response;
@@ -415,7 +386,7 @@ export async function DELETE(
   request: Request,
   context: RouteContext
 ) {
-  const auth = await verifyAdmin(request);
+  const auth = await verifyAdmin();
 
   if (!auth.success) {
     return auth.response;
