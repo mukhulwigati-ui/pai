@@ -415,6 +415,7 @@ export async function GET(
 
         include: {
           assessments: {
+            where: { academicYear: settings.academicYear, semester: activeSemester },
             include: {
               subject: true,
               tp: {
