@@ -16,12 +16,11 @@ function normalizeIds(
   }
 
   const ids = value
-    .map((item) =>
-      Number(item)
-    )
+    .filter(item => typeof item === 'number' || (typeof item === 'string' && /^\d+$/.test(item.trim())))
+    .map(item => Number(item))
     .filter(
       (item) =>
-        Number.isInteger(item) &&
+        Number.isSafeInteger(item) &&
         item > 0
     );
 
@@ -55,9 +54,7 @@ export async function POST(
        VALIDASI
     -------------------------------------------------------- */
 
-    if (
-      ids.length === 0
-    ) {
+    if (!Array.isArray(body?.ids) || body.ids.some((item: unknown) => normalizeIds([item]).length !== 1) || ids.length === 0) {
       return NextResponse.json(
         {
           success: false,
@@ -121,22 +118,19 @@ export async function POST(
        HAPUS
     -------------------------------------------------------- */
 
-    const protectedSubject = await prisma.subject.findFirst({ where: { id: { in: validIds }, OR: [{ assessments: { some: {} } }, { cps: { some: {} } }, { assignments: { some: {} } }] }, select: { name: true } });
-    if (protectedSubject) return NextResponse.json({ success: false, message: `Mata pelajaran ${protectedSubject.name} masih memiliki data akademik dan tidak dapat dihapus.` }, { status: 409 });
-    const result =
-      await prisma.subject.deleteMany(
-        {
-          where: {
-            id: {
-              in:
-                validIds,
-            },
-
-            level:
-              SCHOOL_LEVEL,
-          },
-        }
-      );
+    const result = await prisma.$transaction(async tx => {
+      const deleted = await tx.subject.deleteMany({
+        where: {
+          id: { in: validIds },
+          level: SCHOOL_LEVEL,
+          assessments: { none: {} },
+          cps: { none: {} },
+          assignments: { none: {} },
+        },
+      });
+      if (deleted.count !== validIds.length || validIds.length !== ids.length) throw new Error('SUBJECT_DELETE_CONFLICT');
+      return deleted;
+    }, { isolationLevel: 'Serializable' });
 
     return NextResponse.json(
       {
@@ -166,6 +160,7 @@ export async function POST(
       error
     );
 
+    if (error instanceof Error && error.message === 'SUBJECT_DELETE_CONFLICT') return NextResponse.json({ success: false, message: 'Penghapusan dibatalkan: mata pelajaran masih digunakan atau tidak tersedia.' }, { status: 409 });
     const prismaError =
       error as {
         code?: string;

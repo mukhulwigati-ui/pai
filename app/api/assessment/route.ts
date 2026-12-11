@@ -62,13 +62,12 @@ function normalizeType(
 function toPositiveInteger(
   value: unknown
 ): number | null {
-  const numberValue =
-    Number(value);
+  if (typeof value !== 'number' && typeof value !== 'string') return null;
+  if (typeof value === 'string' && !/^\d+$/.test(value.trim())) return null;
+  const numberValue = Number(value);
 
   if (
-    !Number.isInteger(
-      numberValue
-    ) ||
+    !Number.isSafeInteger(numberValue) ||
     numberValue <= 0
   ) {
     return null;
@@ -197,9 +196,15 @@ export async function GET() {
        QUERY
     -------------------------------------------------------- */
 
+    const period = await prisma.systemSetting.findFirst({ orderBy: { id: 'asc' } });
+    const label = String(period?.semester ?? '').trim().toLowerCase();
+    const periodSemester = ['ganjil', '1', 'semester 1'].includes(label) ? 1 : ['genap', '2', 'semester 2'].includes(label) ? 2 : null;
+    if (!period?.academicYear || !periodSemester) return errorResponse('Periode akademik belum diatur.', 400);
     const assessments =
       await prisma.assessment.findMany({
         where: {
+          academicYear: period.academicYear,
+          semester: periodSemester,
           student: {
             class_name: {
               in:
@@ -410,8 +415,8 @@ export async function POST(
 
     const specialAssessment = type.startsWith('STS_') || type.startsWith('SAS_');
     const subjectId = specialAssessment ? toPositiveInteger(body?.subjectId) : null;
-    const academicYear = specialAssessment ? normalizeText(body?.academicYear) : null;
-    const semester = specialAssessment ? toPositiveInteger(body?.semester) : null;
+    let academicYear = specialAssessment ? normalizeText(body?.academicYear) : null;
+    let semester = specialAssessment ? toPositiveInteger(body?.semester) : null;
 
     /* --------------------------------------------------------
        VALIDASI DASAR
@@ -571,6 +576,11 @@ export async function POST(
       if (!configuredSemester || tp.cp.semester !== configuredSemester) {
         return errorResponse('TP tidak sesuai semester aktif pada Pengaturan sekolah.', 400);
       }
+      if (!specialAssessment) {
+        academicYear = normalizeText(activeSettings?.academicYear);
+        semester = configuredSemester;
+        if (!academicYear || !/^\d{4}\/\d{4}$/.test(academicYear)) return errorResponse('Tahun ajaran aktif tidak valid.', 400);
+      }
       if (tp.cp.subject.name.trim().toLowerCase() === "tahfidz al qur'an") {
         if (!['ORAL', 'TP_ORAL', 'WRITTEN', 'TP_WRITTEN'].includes(type)) return errorResponse('Nilai Tahfidz harus menggunakan TP surah.', 400);
         const settings = await prisma.systemSetting.findFirst({ orderBy: { id: 'asc' } });
@@ -615,7 +625,7 @@ export async function POST(
             finalTpId,
 
           type,
-          ...(specialAssessment ? { subjectId, academicYear, semester } : {}),
+          academicYear, semester, ...(specialAssessment ? { subjectId } : {}),
         },
 
         select: {
@@ -641,7 +651,7 @@ export async function POST(
 
           data: {
             score,
-            ...(specialAssessment ? { subjectId, academicYear, semester } : {}),
+            academicYear, semester, ...(specialAssessment ? { subjectId } : {}),
 
             /*
              * Pastikan tpId juga konsisten.
@@ -696,7 +706,7 @@ export async function POST(
             score,
 
             type,
-            ...(specialAssessment ? { subjectId, academicYear, semester } : {}),
+            academicYear, semester, ...(specialAssessment ? { subjectId } : {}),
           },
 
           include: {
@@ -1002,11 +1012,15 @@ export async function DELETE(
        DELETE
     -------------------------------------------------------- */
 
-    await prisma.assessment.delete({
-      where: {
-        id,
-      },
-    });
+    const settings = await prisma.systemSetting.findFirst({ orderBy: { id: 'asc' } });
+    const academicYear = String(settings?.academicYear ?? '').trim();
+    const label = String(settings?.semester ?? '').trim().toLowerCase();
+    const semester = ['ganjil', '1', 'semester 1'].includes(label) ? 1 : ['genap', '2', 'semester 2'].includes(label) ? 2 : null;
+    if (!academicYear || semester === null || assessment.academicYear !== academicYear || assessment.semester !== semester) {
+      return errorResponse('Nilai historis atau tanpa periode tidak dapat dihapus melalui periode aktif.', 409);
+    }
+    const deleted = await prisma.assessment.deleteMany({ where: { id, academicYear, semester } });
+    if (!deleted.count) return errorResponse('Nilai sudah berubah atau tidak tersedia.', 409);
 
     return NextResponse.json(
       {

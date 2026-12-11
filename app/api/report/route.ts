@@ -415,6 +415,7 @@ export async function GET(
 
         include: {
           assessments: {
+            where: { academicYear: settings.academicYear, semester: activeSemester },
             include: {
               subject: true,
               tp: {
@@ -435,11 +436,9 @@ export async function GET(
             },
           },
 
-          personality:
-            true,
+          personality: { where: { academicYear: settings.academicYear, semester: activeSemester } },
 
-          homeroomNote:
-            true,
+          homeroomNote: { where: { academicYear: settings.academicYear, semester: activeSemester } },
 
           attendances: { where: { date: { gte: attendanceStart, lt: attendanceEnd } }, select: { status: true } },
         },
@@ -1042,7 +1041,7 @@ export async function GET(
     ======================================================== */
 
     const rawPersonality =
-      student.personality as
+      (student.personality[0] ?? null) as
         | PersonalityShape
         | null;
 
@@ -1084,7 +1083,7 @@ export async function GET(
     ======================================================== */
 
     const rawPaiTeacherNote =
-      student.homeroomNote as
+      (student.homeroomNote[0] ?? null) as
         | PaiTeacherNoteShape
         | null;
 

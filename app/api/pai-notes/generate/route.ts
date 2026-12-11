@@ -56,9 +56,17 @@ export async function POST(request: Request) {
     const model = process.env.GEMINI_MODEL;
     if (!apiKey || !model) return fail('GEMINI_API_KEY dan GEMINI_MODEL belum diatur di server.', 503);
 
+    const settings = await prisma.systemSetting.findFirst({ orderBy: { id: 'asc' } });
+    const academicYear = String(settings?.academicYear ?? '').trim();
+    const label = String(settings?.semester ?? '').trim().toLowerCase();
+    const semester = ['ganjil', '1', 'semester 1'].includes(label) ? 1 : ['genap', '2', 'semester 2'].includes(label) ? 2 : null;
+    const year = /^(\d{4})\/(\d{4})$/.exec(academicYear);
+    if (!year || Number(year[2]) !== Number(year[1]) + 1 || semester === null) {
+      return fail('Periode akademik belum valid.', 400);
+    }
     const student = await prisma.student.findUnique({
       where: { id: studentId },
-      select: { id: true, fullname: true, class_name: true, personality: true },
+      select: { id: true, fullname: true, class_name: true, personality: { where: { academicYear, semester } } },
     });
     if (!student) return fail('Data anak tidak ditemukan.', 404);
     if (normalizeClass(student.class_name) !== className) {
@@ -70,7 +78,7 @@ export async function POST(request: Request) {
     if (!room || room.status.trim().toLowerCase() === 'tidak aktif') {
       return fail('Kelas SD tidak ditemukan atau tidak aktif.', 400);
     }
-    const personality = student.personality;
+    const personality = student.personality[0];
     if (!personality || normalizeClass(personality.className) !== className) {
       return fail('Simpan penilaian kepribadian untuk kelas ini terlebih dahulu.', 400);
     }
