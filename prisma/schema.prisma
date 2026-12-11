@@ -78,8 +78,8 @@ model Student {
 
   assessments    Assessment[]
   attendances    Attendance[]
-  homeroomNote   HomeroomNote?
-  personality    Personality?
+  homeroomNote   HomeroomNote[]
+  personality    Personality[]
   tahfidzs       Tahfidz[]
   promotions     StudentPromotion[]
   halaqahMembers HalaqahMember[]
@@ -189,7 +189,9 @@ model Assignment {
 
 model Personality {
   id         Int    @id @default(autoincrement())
-  studentId  Int    @unique
+  studentId  Int
+  academicYear String?
+  semester Int?
   className  String
   suluk      String @default("-")
   muwadhotah String @default("-")
@@ -198,19 +200,23 @@ model Personality {
 
   student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
+  @@unique([studentId, academicYear, semester])
   @@index([className])
   @@index([studentId])
 }
 
 model HomeroomNote {
   id        Int      @id @default(autoincrement())
-  studentId Int      @unique
+  studentId Int
+  academicYear String?
+  semester Int?
   className String
   note      String   @default("")
   updatedAt DateTime @updatedAt
 
   student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
+  @@unique([studentId, academicYear, semester])
   @@index([className])
   @@index([studentId])
 }
