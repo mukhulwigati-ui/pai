@@ -102,7 +102,7 @@ model Assessment {
   tp      TP?     @relation(fields: [tpId], references: [id], onDelete: Cascade)
   subject Subject? @relation(fields: [subjectId], references: [id], onDelete: Restrict)
 
-  @@unique([studentId, tpId, type])
+  @@unique([studentId, tpId, type, academicYear, semester])
   @@index([studentId])
   @@index([tpId])
   @@index([type])
