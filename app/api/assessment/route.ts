@@ -1012,11 +1012,15 @@ export async function DELETE(
        DELETE
     -------------------------------------------------------- */
 
-    await prisma.assessment.delete({
-      where: {
-        id,
-      },
-    });
+    const settings = await prisma.systemSetting.findFirst({ orderBy: { id: 'asc' } });
+    const academicYear = String(settings?.academicYear ?? '').trim();
+    const label = String(settings?.semester ?? '').trim().toLowerCase();
+    const semester = ['ganjil', '1', 'semester 1'].includes(label) ? 1 : ['genap', '2', 'semester 2'].includes(label) ? 2 : null;
+    if (!academicYear || semester === null || assessment.academicYear !== academicYear || assessment.semester !== semester) {
+      return errorResponse('Nilai historis atau tanpa periode tidak dapat dihapus melalui periode aktif.', 409);
+    }
+    const deleted = await prisma.assessment.deleteMany({ where: { id, academicYear, semester } });
+    if (!deleted.count) return errorResponse('Nilai sudah berubah atau tidak tersedia.', 409);
 
     return NextResponse.json(
       {
