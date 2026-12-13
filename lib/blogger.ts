@@ -76,26 +76,24 @@ export async function getPosts() {
 }
 
 export async function getPostByPath(path: string) {
-  if (!BLOG_ID || !API_KEY) return null;
+  if (!BLOG_ID || !API_KEY) {
+    throw new Error('Konfigurasi Blogger belum lengkap.');
+  }
 
   const url = new URL(`https://www.googleapis.com/blogger/v3/blogs/${BLOG_ID}/posts/bypath`);
   url.searchParams.set('path', path);
   url.searchParams.set('key', API_KEY);
 
-  try {
-    const response = await fetch(url, { cache: 'no-store' });
-    if (!response.ok) {
-      if (response.status !== 404) {
-        console.error('Gagal mengambil artikel Blogger:', response.status);
-      }
-      return null;
-    }
+  const response = await fetch(url, { cache: 'no-store' }).catch(() => {
+    throw new Error('Blogger tidak dapat dihubungi.');
+  });
 
-    return normalizePost(await response.json());
-  } catch (error) {
-    console.error('Gagal mengambil artikel Blogger:', error);
-    return null;
+  if (response.status === 404) return null;
+  if (!response.ok) {
+    throw new Error(`Blogger gagal memuat artikel (HTTP ${response.status}).`);
   }
+
+  return normalizePost(await response.json());
 }
 
 // 3. FUNGSI BARU: Mengambil semua Halaman Statis (Pages) dari Blogger

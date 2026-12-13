@@ -1,5 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 
 import Header from '../../../../components/Header';
@@ -49,15 +50,7 @@ export async function generateMetadata({
   const post =
     await getPostByPath(currentPath);
 
-  if (!post) {
-    return {
-      title: 'Artikel Tidak Ditemukan',
-      robots: {
-        index: false,
-        follow: false,
-      },
-    };
-  }
+  if (!post) notFound();
 
   // ==========================================================================
   // DESCRIPTION
@@ -175,28 +168,7 @@ export default async function BlogDetail({
   const post =
     await getPostByPath(currentPath);
 
-  if (!post) {
-    return (
-      <div className="min-h-screen bg-gray-50">
-        <Header />
-
-        <div className="mx-auto max-w-[1000px] px-4 py-20 text-center">
-          <h1 className="text-2xl font-bold text-gray-900">
-            Artikel tidak ditemukan
-          </h1>
-
-          <Link
-            href="/"
-            className="mt-5 inline-block font-semibold text-[#087F8C] hover:underline"
-          >
-            Kembali ke Beranda
-          </Link>
-        </div>
-
-        <Footer />
-      </div>
-    );
-  }
+  if (!post) notFound();
 
   // ==========================================================================
   // RELATED POSTS
