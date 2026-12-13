@@ -144,7 +144,7 @@ export default async function Home() {
         primaryImageOfPage: {
           '@type': 'ImageObject',
 
-          url: `${SITE_URL}/og-image.png`,
+          url: `${SITE_URL}/opengraph-image`,
 
           width: 1200,
 

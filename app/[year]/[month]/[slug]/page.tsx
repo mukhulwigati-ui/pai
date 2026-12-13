@@ -76,7 +76,7 @@ export async function generateMetadata({
 
   const imageUrl =
     post.images?.[0]?.url ||
-    `${SITE_URL}/og-image.png`;
+    `${SITE_URL}/opengraph-image`;
 
   return {
     title: post.title,
@@ -756,7 +756,7 @@ export default async function BlogDetail({
                             item
                               .images?.[0]
                               ?.url ||
-                            '/og-image.png'
+                            '/opengraph-image'
                           }
                           alt={
                             item.title

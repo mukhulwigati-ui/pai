@@ -2,6 +2,42 @@
 const BLOG_ID = process.env.BLOGGER_BLOG_ID || process.env.BLOG_ID || "";
 const API_KEY = process.env.BLOGGER_API_KEY || process.env.NEXT_PUBLIC_BLOGGER_API_KEY || ""; 
 
+type BloggerPost = {
+  id: string;
+  title: string;
+  url: string;
+  published: string;
+  updated?: string;
+  author?: { displayName?: string };
+  labels?: string[];
+  images?: { url: string }[];
+  content?: string;
+};
+
+type BloggerPage = Pick<BloggerPost, 'id' | 'title' | 'url' | 'published' | 'content'>;
+
+function normalizePost(post: BloggerPost) {
+  const content = post.content || '';
+  const firstImage = content.match(/<img[^>]+src="([^">]+)"/)?.[1];
+
+  return {
+    id: post.id,
+    title: post.title,
+    url: post.url,
+    published: post.published,
+    updated: post.updated,
+    author: post.author,
+    labels: post.labels || [],
+    images: post.images?.length ? post.images : firstImage ? [{ url: firstImage }] : [],
+    content,
+    snippet: content
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/&nbsp;|\s+/g, ' ')
+      .trim()
+      .slice(0, 160),
+  };
+}
+
 export async function getPosts() {
   // Jika key murni kosong, berikan log di runtime server Vercel
   if (!BLOG_ID || !API_KEY) {
@@ -31,27 +67,7 @@ export async function getPosts() {
       return [];
     }
 
-    return data.items.map((post: any) => {
-      let imagesArray = [];
-      if (post.images && post.images.length > 0) {
-        imagesArray = post.images;
-      } else {
-        const match = post.content?.match(/<img[^>]+src="([^">]+)"/);
-        if (match && match[1]) {
-          imagesArray = [{ url: match[1] }];
-        }
-      }
-
-      return {
-        id: post.id,
-        title: post.title,
-        url: post.url,
-        published: post.published,
-        labels: post.labels || [],
-        images: imagesArray,
-        content: post.content || ''
-      };
-    });
+    return (data.items as BloggerPost[]).map(normalizePost);
 
   } catch (error) {
     console.error("Exception caught pada server-side fetching:", error);
@@ -60,16 +76,26 @@ export async function getPosts() {
 }
 
 export async function getPostByPath(path: string) {
-  const posts = await getPosts();
-  const foundPost = posts.find((post: any) => {
-    try {
-      const postPath = new URL(post.url).pathname;
-      return postPath.replace(/^\/|\/$/g, '') === path.replace(/^\/|\/$/g, '');
-    } catch (e) {
-      return false;
+  if (!BLOG_ID || !API_KEY) return null;
+
+  const url = new URL(`https://www.googleapis.com/blogger/v3/blogs/${BLOG_ID}/posts/bypath`);
+  url.searchParams.set('path', path);
+  url.searchParams.set('key', API_KEY);
+
+  try {
+    const response = await fetch(url, { cache: 'no-store' });
+    if (!response.ok) {
+      if (response.status !== 404) {
+        console.error('Gagal mengambil artikel Blogger:', response.status);
+      }
+      return null;
     }
-  });
-  return foundPost || null;
+
+    return normalizePost(await response.json());
+  } catch (error) {
+    console.error('Gagal mengambil artikel Blogger:', error);
+    return null;
+  }
 }
 
 // 3. FUNGSI BARU: Mengambil semua Halaman Statis (Pages) dari Blogger
@@ -90,7 +116,7 @@ export async function getPages() {
     const data = await res.json();
     if (!data.items || !Array.isArray(data.items)) return [];
 
-    return data.items.map((page: any) => ({
+    return (data.items as BloggerPage[]).map((page) => ({
       id: page.id,
       title: page.title,
       url: page.url, // Contoh: https://www.guruonline.web.id/p/disclaimer.html
@@ -107,11 +133,11 @@ export async function getPages() {
 export async function getPageByPath(path: string) {
   const pages = await getPages();
   
-  const foundPage = pages.find((page: any) => {
+  const foundPage = pages.find((page) => {
     try {
       const pagePath = new URL(page.url).pathname; // Mengambil /p/disclaimer.html
       return pagePath.replace(/^\/|\/$/g, '') === path.replace(/^\/|\/$/g, '');
-    } catch (e) {
+    } catch {
       return false;
     }
   });

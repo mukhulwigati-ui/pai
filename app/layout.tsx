@@ -104,26 +104,6 @@ export const metadata: Metadata = {
     },
   },
 
-  icons: {
-    icon: [
-      {
-        url: "/favicon.ico",
-      },
-      {
-        url: "/icon.png",
-        type: "image/png",
-      },
-    ],
-    shortcut: "/favicon.ico",
-    apple: [
-      {
-        url: "/apple-icon.png",
-        sizes: "180x180",
-        type: "image/png",
-      },
-    ],
-  },
-
   openGraph: {
     type: "website",
     locale: "id_ID",
@@ -137,7 +117,7 @@ export const metadata: Metadata = {
 
     images: [
       {
-        url: "/og-image.png",
+        url: "/opengraph-image",
         width: 1200,
         height: 630,
         alt: SITE_TITLE,
@@ -153,7 +133,7 @@ export const metadata: Metadata = {
     description:
       "Media guru dan pendidikan Indonesia yang menghadirkan informasi, perangkat ajar, materi pembelajaran, dan inspirasi pendidikan.",
 
-    images: ["/og-image.png"],
+    images: ["/opengraph-image"],
   },
 
   robots: {
