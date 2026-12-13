@@ -3,7 +3,7 @@ import { ImageResponse } from "next/og";
 export const runtime = "edge";
 
 export const alt =
-  "E-Rapor Ulil Albab Al Islami";
+  "Senyum.or.id – Senyum Guru, Pendidikan Maju";
 
 export const size = {
   width: 1200,
@@ -94,7 +94,7 @@ export default function Image() {
               fontWeight: 800,
             }}
           >
-            ؏
+            S
           </div>
         </div>
 
@@ -109,7 +109,7 @@ export default function Image() {
             color: "#064e3b",
           }}
         >
-          E-RAPOR
+          Senyum.or.id
         </div>
 
         <div
@@ -121,7 +121,7 @@ export default function Image() {
             textAlign: "center",
           }}
         >
-          ULIL ALBAB AL ISLAMI
+          Senyum Guru, Pendidikan Maju
         </div>
 
         {/* Description */}
@@ -136,27 +136,7 @@ export default function Image() {
             lineHeight: 1.5,
           }}
         >
-          Sistem Rapor Digital Terpadu untuk Akademik,
-          Penilaian, Tahfidz, Akhlak & Kepribadian Santri
-        </div>
-
-        {/* Bottom badge */}
-
-        <div
-          style={{
-            position: "absolute",
-            bottom: 45,
-            display: "flex",
-            alignItems: "center",
-            gap: 12,
-            fontSize: 18,
-            fontWeight: 600,
-            color: "#047857",
-          }}
-        >
-          <span>
-            PONDOK PESANTREN TERPADU ULIL ALBAB AL ISLAMI
-          </span>
+          Berita pendidikan, perangkat ajar, dan informasi guru Indonesia
         </div>
 
         <div
