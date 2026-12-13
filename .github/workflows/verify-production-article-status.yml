@@ -1,0 +1,37 @@
+name: Verify production article status
+on:
+  push:
+    branches:
+      - codex/verify-production-article-status
+permissions: {}
+jobs:
+  production-http:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Check production article responses
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=https://www.senyum.or.id
+          missing_path=/2018/09/modul-pelatihan-videoscribe-video-lengkap.html
+          valid_path=/2026/11/langkah-awal-menuju-al-azhar.html
+          standard_ua='Mozilla/5.0'
+          browser_ua='Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/144.0.0.0 Safari/537.36'
+          for attempt in {1..9}; do
+            results=()
+            for agent in "$standard_ua" "$browser_ua" 'Googlebot'; do
+              status=$(curl -sS --max-time 12 -A "$agent" -H 'Cache-Control: no-cache' -o missing.html -w '%{http_code}' "$base$missing_path") || status=000
+              printf 'Production GET missing [%s]: HTTP %s\n' "$agent" "$status"
+              if [[ "$status" == 404 ]] && grep -Fq 'Artikel tidak ditemukan' missing.html; then
+                results+=(pass)
+              fi
+            done
+            valid_status=$(curl -sS --max-time 12 -A "$browser_ua" -H 'Cache-Control: no-cache' -o valid.html -w '%{http_code}' "$base$valid_path") || valid_status=000
+            printf 'Production GET published article: HTTP %s\n' "$valid_status"
+            if [[ "${#results[@]}" == 3 && "$valid_status" == 200 ]] && grep -Fq 'Keberangkatan 10 Santri Azhari' valid.html; then
+              exit 0
+            fi
+            if [[ "$attempt" != 9 ]]; then sleep 8; fi
+          done
+          exit 1
