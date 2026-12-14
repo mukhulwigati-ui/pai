@@ -271,7 +271,7 @@ function isValidScoreString(
     Number(value);
 
   return (
-    Number.isFinite(
+    Number.isInteger(
       numeric
     ) &&
     numeric >= 0 &&
@@ -1506,9 +1506,8 @@ export default function AssessmentPage() {
                   ? 'ORAL'
                   : `${activeTarget.targetType}_ORAL`,
 
-              ...(activeTarget.targetType !== 'TP' ? {
-                subjectId: Number(selectedSubjectId), academicYear, semester: activeSemester,
-              } : {}),
+              academicYear, semester: activeSemester,
+              ...(activeTarget.targetType !== 'TP' ? { subjectId: Number(selectedSubjectId) } : {}),
 
               ...(activeTarget.targetType ===
                 'TP' &&
@@ -1569,9 +1568,8 @@ export default function AssessmentPage() {
                   ? 'WRITTEN'
                   : `${activeTarget.targetType}_WRITTEN`,
 
-              ...(activeTarget.targetType !== 'TP' ? {
-                subjectId: Number(selectedSubjectId), academicYear, semester: activeSemester,
-              } : {}),
+              academicYear, semester: activeSemester,
+              ...(activeTarget.targetType !== 'TP' ? { subjectId: Number(selectedSubjectId) } : {}),
 
               ...(activeTarget.targetType ===
                 'TP' &&
@@ -1673,17 +1671,16 @@ export default function AssessmentPage() {
           const response = await fetch('/api/assessment', {
             method: 'DELETE',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ id: assessment.id }),
+            body: JSON.stringify({ id: assessment.id, academicYear, semester: activeSemester, expectedScore: assessment.score }),
           });
           if (!response.ok) throw new Error(await getApiError(response, 'Gagal menghapus nilai.'));
         }
 
+        await loadData();
         showMessage(
           `${results.length} nilai disimpan, ${deletions.length} nilai dikosongkan.`,
           'success'
         );
-
-        await loadData();
 
         /*
          * Jangan langsung tutup modal sebelum
