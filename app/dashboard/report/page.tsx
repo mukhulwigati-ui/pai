@@ -478,7 +478,8 @@ function getCompetencyDescriptions(
   score: number | null,
   studentName: string,
   achievements: TpAchievement[] = [],
-  objectives: string[] = []
+  objectives: string[] = [],
+  category: 'ORAL' | 'WRITTEN' = 'WRITTEN'
 ) {
   if (score === null) return { achieved: `Nilai ${subjectName} belum tersedia.` };
   const valid = achievements.filter(item =>
@@ -515,11 +516,14 @@ function getCompetencyDescriptions(
     const limited = short.length <= 110 ? short : short.slice(0, 107).replace(/\s+\S*$/, '') + '…';
     return limited.charAt(0).toLowerCase() + limited.slice(1);
   };
+  const level = (value: number) => value >= 90 ? 'sangat baik' : value >= 80 ? 'baik' : value >= 70 ? 'cukup baik' : value >= 60 ? 'mulai berkembang' : 'masih terbatas';
   if (!valid.length) {
     const topics = [...new Set(objectives.map(topic).filter(Boolean))];
-    return { achieved: topics.length
-      ? `Tujuan pembelajaran ${subjectName} mencakup ${topics.slice(0, 2).join(' serta ')}. Pencapaian masing-masing tujuan belum dapat dirinci dari penilaian yang tersedia.`
-      : `Pencapaian tujuan pembelajaran ${subjectName} belum dapat dirinci dari penilaian yang tersedia.` };
+    const mode = category === 'ORAL' ? 'lisan' : 'tertulis';
+    const context = topics.length
+      ? ` Tujuan pembelajaran pada kurikulum meliputi ${topics.slice(0, 2).join(' serta ')}.`
+      : '';
+    return { achieved: `Ananda ${studentName} menunjukkan pencapaian ${level(score)} secara keseluruhan dalam penilaian ${mode} ${subjectName}.${context}` };
   }
   const buckets = new Map<string, number[]>();
   for (const item of valid) {
@@ -533,7 +537,6 @@ function getCompetencyDescriptions(
     label,
     average: scores.reduce((total, value) => total + value, 0) / scores.length,
   })).sort((a, b) => b.average - a.average || a.label.localeCompare(b.label, 'id'));
-  const level = (value: number) => value >= 90 ? 'sangat baik' : value >= 80 ? 'baik' : value >= 70 ? 'cukup baik' : value >= 60 ? 'mulai berkembang' : 'masih terbatas';
   const strongest = competencies[0];
   if (!strongest) return { achieved: `Rincian pencapaian ${subjectName} Ananda ${studentName} belum tersedia.` };
   const sentences = [`Ananda ${studentName} menunjukkan pencapaian ${level(strongest.average)} dalam ${strongest.label}.`];
@@ -1977,7 +1980,8 @@ export default function ReportPage() {
                                 normalizeText(record.subjectName) === normalizeText(subject.name) &&
                                 typeMatches(record.type, 'ORAL')
                               )?.tpAchievements ?? [],
-                              scoreRecords.find(record => normalizeText(record.subjectName) === normalizeText(subject.name) && typeMatches(record.type, 'ORAL'))?.curriculumObjectives ?? []
+                              scoreRecords.find(record => normalizeText(record.subjectName) === normalizeText(subject.name) && typeMatches(record.type, 'ORAL'))?.curriculumObjectives ?? [],
+                              'ORAL'
                             );
 
                           return (
@@ -2109,7 +2113,8 @@ export default function ReportPage() {
                                 normalizeText(record.subjectName) === normalizeText(subject.name) &&
                                 typeMatches(record.type, 'WRITTEN')
                               )?.tpAchievements ?? [],
-                              scoreRecords.find(record => normalizeText(record.subjectName) === normalizeText(subject.name) && typeMatches(record.type, 'WRITTEN'))?.curriculumObjectives ?? []
+                              scoreRecords.find(record => normalizeText(record.subjectName) === normalizeText(subject.name) && typeMatches(record.type, 'WRITTEN'))?.curriculumObjectives ?? [],
+                              'WRITTEN'
                             );
 
                           return (
