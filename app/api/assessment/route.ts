@@ -585,13 +585,14 @@ export async function POST(
       if (tp.cp.subject.name.trim().toLowerCase() === "tahfidz al qur'an") {
         if (!['ORAL', 'TP_ORAL', 'WRITTEN', 'TP_WRITTEN'].includes(type)) return errorResponse('Nilai Tahfidz harus menggunakan TP surah.', 400);
         const settings = await prisma.systemSetting.findFirst({ orderBy: { id: 'asc' } });
-        const activeSemester = /genap|2/i.test(settings?.semester || '') ? 2 : 1;
+        const label = String(settings?.semester ?? '').trim().toLowerCase();
+        const activeSemester = ['ganjil', '1', 'semester 1'].includes(label) ? 1 : ['genap', '2', 'semester 2'].includes(label) ? 2 : null;
         if (tp.cp.semester !== activeSemester) return errorResponse('Surah ini bukan target semester aktif.', 400);
       }
       if (tp.cp.subject.name.trim().toLowerCase() === 'tartili') {
         const halaqahId = toPositiveInteger(body?.halaqahId);
         const settings = await prisma.systemSetting.findFirst({ orderBy: { id: 'asc' } });
-        const semester = /genap|2/i.test(settings?.semester || '') ? 2 : 1;
+        const semester = configuredSemester;
         const group = halaqahId ? await prisma.halaqah.findFirst({
           where: { id: halaqahId, active: true, academicYear: settings?.academicYear || '', semester,
             members: { some: { studentId, leftAt: null } }, cps: { some: { id: tp.cpId } } },
@@ -607,8 +608,9 @@ export async function POST(
       if (!subject) return errorResponse('Mata pelajaran untuk STS/SAS tidak valid.');
       const settings = await prisma.systemSetting.findFirst({ orderBy: { id: 'asc' } });
       const activeYear = normalizeText(settings?.academicYear);
-      const activeSemester = /genap|2/i.test(settings?.semester || '') ? 2 : 1;
-      if (academicYear !== activeYear || semester !== activeSemester) {
+      const label = String(settings?.semester ?? '').trim().toLowerCase();
+        const activeSemester = ['ganjil', '1', 'semester 1'].includes(label) ? 1 : ['genap', '2', 'semester 2'].includes(label) ? 2 : null;
+      if (!activeYear || !activeSemester || academicYear !== activeYear || semester !== activeSemester) {
         return errorResponse('Periode STS/SAS tidak sesuai pengaturan akademik aktif.');
       }
     }
