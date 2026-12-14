@@ -610,9 +610,10 @@ export async function POST(
           tpId:
             finalTpId,
 
-          type,
+          type: specialAssessment ? type : { in: [type, `TP_${type}`] },
           ...(specialAssessment ? { subjectId, academicYear, semester } : {}),
         },
+        orderBy: { id: 'desc' },
 
         select: {
           id: true,
@@ -1001,6 +1002,7 @@ export async function DELETE(
         typeof body.expectedScore !== 'number' || body.expectedScore !== assessment.score ||
         (assessment.academicYear != null && assessment.academicYear !== year) ||
         (assessment.semester != null && assessment.semester !== semester) ||
+        (assessment.tp != null && assessment.tp.cp.semester !== semester) ||
         ((assessment.academicYear == null || assessment.semester == null) && body.allowUnassigned !== true)) {
       return errorResponse('Nilai atau periode tidak sesuai. Muat ulang formulir.', 409);
     }
