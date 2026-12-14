@@ -966,24 +966,6 @@ export async function POST(request: Request) {
               return { kind: 'SCORES' as const, count: usedScores };
             }
 
-            const usedHalaqahs = await tx.halaqah.count({
-              where: {
-                cps: {
-                  some: {
-                    tps: {
-                      some: {
-                        id: numericId,
-                      },
-                    },
-                  },
-                },
-              },
-            });
-
-            if (usedHalaqahs > 0) {
-              return 'HALAQAH';
-            }
-
             await tx.tP.delete({
               where: {
                 id: numericId,
@@ -1000,13 +982,6 @@ export async function POST(request: Request) {
         if (typeof result === 'object' && result.kind === 'SCORES') {
           return errorResponse(
             `TP tidak dapat dihapus: masih ada ${result.count} record nilai siswa dari seluruh kelas dan periode, termasuk kemungkinan nilai historis atau tanpa periode. Kosongkan nilai aktif melalui menu Penilaian; nilai historis tetap dilindungi.`,
-            409
-          );
-        }
-
-        if (result === 'HALAQAH') {
-          return errorResponse(
-            'TP tidak dapat dihapus karena CP-nya masih digunakan oleh halaqah.',
             409
           );
         }
