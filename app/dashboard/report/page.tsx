@@ -485,11 +485,11 @@ function getCompetencyDescriptions(
     item.score >= 0 && item.score <= 100
   );
   if (!valid.length) {
-    const results = ([['STS', exams?.sts], ['SAS', exams?.sas]] as const)
-      .filter(([, value]) => typeof value === 'number' && Number.isFinite(value))
-      .map(([label, value]) => `${label} ${value}`);
-    if (results.length) return { achieved: `Ananda ${studentName} memperoleh nilai ${results.join(' dan ')} pada ${subjectName}. Rincian kompetensi per TP belum dinilai.` };
-    return { achieved: `Rincian kompetensi per TP ${subjectName} belum tersedia.` };
+    const level = score >= 90 ? 'sangat baik' : score >= 80 ? 'baik' : score >= 70 ? 'cukup baik' : score >= 60 ? 'mulai berkembang' : 'masih terbatas';
+    const hasExam = [exams?.sts, exams?.sas].some(value => typeof value === 'number' && Number.isFinite(value));
+    return { achieved: hasExam
+      ? `Ananda ${studentName} menunjukkan hasil asesmen ${subjectName} yang tergolong ${level}. Capaian kompetensi spesifik belum dapat dirinci berdasarkan penilaian yang tersedia.`
+      : `Rincian kompetensi ${subjectName} belum tersedia.` };
   }
   const clean = (text: string) => text
     .replace(/[\u0600-\u06ff\u0750-\u077f\u08a0-\u08ff]/g, '')
