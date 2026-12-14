@@ -220,11 +220,7 @@ export async function GET() {
 
               tp: {
                 cp: {
-                  grade: {
-                    in:
-                      VALID_GRADES,
-                  },
-
+                  OR: [{ grade: { in: VALID_GRADES } }, { grade: { in: [7, 8] }, subject: { name: { equals: 'Tartili', mode: 'insensitive' } } }],
                   semester: {
                     in:
                       VALID_SEMESTERS,
