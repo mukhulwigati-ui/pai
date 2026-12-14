@@ -933,7 +933,7 @@ export async function GET(
       1;
 
     // Curriculum context is not evidence of individual TP mastery.
-    const curriculum = await prisma.tp.findMany({
+    const curriculum = await prisma.tP.findMany({
       where: { cp: { semester: activeSemester, grade: classRoom.grade, subject: { level: SCHOOL_LEVEL, NOT: { name: { equals: 'Tartili', mode: 'insensitive' } } } } },
       select: { description: true, cp: { select: { subject: { select: { name: true } } } } },
       orderBy: { id: 'asc' },
