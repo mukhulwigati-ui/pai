@@ -579,7 +579,7 @@ export async function POST(
         const semester = /genap|2/i.test(settings?.semester || '') ? 2 : 1;
         const group = halaqahId ? await prisma.halaqah.findFirst({
           where: { id: halaqahId, jilid: tp.cp.grade, active: true, academicYear: settings?.academicYear || '', semester,
-            members: { some: { studentId, leftAt: null } }, cps: { some: { id: tp.cpId } } },
+            members: { some: { studentId, leftAt: null } } },
         }) : null;
         if (!group || tp.cp.semester !== semester) return errorResponse('Pilih halaqah aktif dengan anggota dan CP Tartili yang sesuai periode aktif.', 400);
       } else if (tp.cp.grade !== classRoom.grade) {
