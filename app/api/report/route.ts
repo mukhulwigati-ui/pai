@@ -393,7 +393,11 @@ export async function GET(
         DEFAULT_SETTINGS.principalName,
     };
 
-    const activeSemester = getSemesterNumber(settings.semester);
+    const semesterLabel = normalizeText(systemSetting?.semester).toLowerCase();
+    if (!systemSetting?.academicYear || !['ganjil', '1', 'semester 1', 'genap', '2', 'semester 2'].includes(semesterLabel)) {
+      return errorResponse('Atur tahun ajaran dan semester yang valid sebelum membuat rapor.', 400);
+    }
+    const activeSemester = getSemesterNumber(semesterLabel);
     const yearMatch = /^(\d{4})\/(\d{4})$/.exec(settings.academicYear.trim());
     if (!yearMatch || Number(yearMatch[2]) !== Number(yearMatch[1]) + 1) {
       return errorResponse('Tahun ajaran tidak valid.', 400);
