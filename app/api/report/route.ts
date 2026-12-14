@@ -669,7 +669,7 @@ export async function GET(
       const tartili = isTartili(subject.name);
       if (tartili) {
         // Nilai dari jilid/kelompok lain tidak ikut masuk rapor.
-        if (!activeHalaqah || !tartiliCpIds.has(cp.id)) continue;
+        if (!activeHalaqah || cp.grade !== activeHalaqah.jilid || !tartiliCpIds.has(cp.id)) continue;
       } else if (Number(cp.grade) !== Number(classRoom.grade)) {
         continue;
       }
