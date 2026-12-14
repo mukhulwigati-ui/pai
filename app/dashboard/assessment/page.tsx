@@ -1578,6 +1578,18 @@ export default function AssessmentPage() {
         }
       }
 
+      // Do not re-submit untouched values: another administrator may have edited them.
+      const changedRequests = requests.filter(({ payload }) => {
+        const previous = assessments.find(assessment => {
+          if (assessment.studentId !== payload.studentId || assessment.academicYear !== academicYear || assessment.semester !== activeSemester) return false;
+          const type = String(assessment.type).toUpperCase().replace(/^TP_/, '');
+          return type === payload.type && (activeTarget.targetType === 'TP'
+            ? assessment.tpId === activeTarget.data?.id
+            : matchesSpecialAssessment(assessment, activeTarget.targetType));
+        });
+        return !previous || Number(previous.score) !== payload.score;
+      });
+
       const deletions = assessments.filter(assessment => {
         if (!assessment.id || assessment.academicYear !== academicYear || assessment.semester !== activeSemester) return false;
         if (!filteredStudents.some(student => student.id === assessment.studentId)) return false;
@@ -1591,10 +1603,10 @@ export default function AssessmentPage() {
       });
 
       if (
-        requests.length === 0 && deletions.length === 0
+        changedRequests.length === 0 && deletions.length === 0
       ) {
         showMessage(
-          'Belum ada nilai yang diisi.',
+          'Tidak ada perubahan nilai untuk disimpan.',
           'error'
         );
 
@@ -1620,7 +1632,7 @@ export default function AssessmentPage() {
          */
         const results =
           await Promise.all(
-            requests.map(
+            changedRequests.map(
               async (
                 requestItem
               ) => {
