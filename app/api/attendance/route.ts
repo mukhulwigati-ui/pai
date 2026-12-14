@@ -666,10 +666,8 @@ export async function POST(
               >
             : {};
 
-        const studentId =
-          Number(
-            item.studentId
-          );
+        const rawId = item.studentId;
+        const studentId = typeof rawId === 'number' || (typeof rawId === 'string' && /^\d+$/.test(rawId.trim())) ? Number(rawId) : NaN;
 
         const status =
           String(
@@ -701,7 +699,7 @@ export async function POST(
           index + 1;
 
         if (
-          !Number.isInteger(
+          !Number.isSafeInteger(
             studentId
           ) ||
           studentId <= 0
@@ -994,13 +992,7 @@ export async function POST(
       ------------------------------------------------------ */
 
       if (
-        String(
-          classRoom.status ||
-            ''
-        )
-          .trim()
-          .toLowerCase() ===
-        'tidak aktif'
+        ['tidak aktif', 'nonaktif'].includes(String(classRoom.status || '').trim().toLowerCase())
       ) {
         skippedCount++;
 
