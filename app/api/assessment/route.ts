@@ -627,13 +627,14 @@ export async function POST(
           tpId:
             finalTpId,
 
-          type,
+          type: specialAssessment ? type : { in: [type, `TP_${type}`] },
           academicYear, semester, ...(specialAssessment ? { subjectId } : {}),
         },
 
         select: {
           id: true,
         },
+        orderBy: { id: 'desc' },
       });
 
     let assessment;
