@@ -208,6 +208,8 @@ export default function CurriculumPage() {
   ========================================================== */
 
   const [selectedGrade, setSelectedGrade] = useState(1);
+  const [classrooms, setClassrooms] = useState<Array<{id: number; name: string; grade: number; level?: string; status?: string}>>([]);
+  const [selectedRoom, setSelectedRoom] = useState('');
   const [selectedSemester, setSelectedSemester] = useState(1);
 
   const [subjects, setSubjects] = useState<Subject[]>([]);
@@ -220,7 +222,7 @@ export default function CurriculumPage() {
   const gradeOptions = tartili ? JILIDS : GRADES;
   const gradeLabel = tartili ? 'Jilid' : 'Kelas';
 
-  const selectedGradeLabel = formatGrade(selectedGrade, tartili);
+  const selectedGradeLabel = tartili ? formatGrade(selectedGrade, true) : classrooms.find(room => String(room.id) === selectedRoom)?.name || formatGrade(selectedGrade, false);
 
   /* ==========================================================
      FORM TAMBAH CP
@@ -296,20 +298,22 @@ export default function CurriculumPage() {
     try {
       setLoadingData(true);
 
-      const [curriculumRes, subjectsRes] = await Promise.all([
+      const [curriculumRes, classesRes, subjectsRes] = await Promise.all([
         fetch('/api/curriculum', {
           cache: 'no-store',
           signal: controller.signal,
         }),
+        fetch('/api/classes', { cache: 'no-store', signal: controller.signal }),
         fetch(`/api/subjects?level=${encodeURIComponent(SCHOOL_LEVEL)}`, {
           cache: 'no-store',
           signal: controller.signal,
         }),
       ]);
 
-      const [subjectsData, curriculumData] = await Promise.all([
+      const [subjectsData, curriculumData, classesData] = await Promise.all([
         readApi(subjectsRes, 'Gagal memuat mata pelajaran.'),
         readApi(curriculumRes, 'Gagal memuat data kurikulum.'),
+        readApi(classesRes, 'Gagal memuat daftar kelas.'),
       ]);
 
       if (version !== fetchVersion.current || controller.signal.aborted) {
@@ -331,6 +335,7 @@ export default function CurriculumPage() {
         .sort((a, b) => a.name.localeCompare(b.name, 'id'));
 
       setSubjects(sdSubjects);
+      setClassrooms(normalizeArray<{id: number; name: string; grade: number; level?: string; status?: string}>(classesData, ['classes', 'classRooms']).filter(room => (!room.level || room.level.trim().toUpperCase() === SCHOOL_LEVEL) && GRADES.includes(Number(room.grade)) && !['inactive','nonaktif','non-aktif','tidak aktif'].includes(String(room.status ?? '').trim().toLowerCase())).sort((a,b) => Number(a.grade)-Number(b.grade) || a.name.localeCompare(b.name,'id',{numeric:true})));
 
       const curriculumList = normalizeArray<CP>(curriculumData, [
         'cps',
@@ -470,7 +475,7 @@ export default function CurriculumPage() {
     if (mutationBusy.current) return;
 
     setSelectedSubject(subject);
-    setSelectedGrade(1);
+    setSelectedGrade(1); setSelectedRoom('');
     setSelectedSemester(1);
 
     setCpDesc('');
@@ -490,7 +495,7 @@ export default function CurriculumPage() {
     if (mutationBusy.current) return;
 
     setSelectedSubject(null);
-    setSelectedGrade(1);
+    setSelectedGrade(1); setSelectedRoom('');
     setSelectedSemester(1);
 
     setCpDesc('');
@@ -1048,16 +1053,13 @@ export default function CurriculumPage() {
               <select
                 disabled={disabled || !selectedSubject}
                 className={control}
-                value={selectedGrade}
-                onChange={event =>
-                  handleGradeChange(Number(event.target.value))
-                }
+                value={tartili ? String(selectedGrade) : selectedRoom || String(classrooms.find(room => Number(room.grade) === selectedGrade)?.id ?? '')}
+                onChange={event => {
+                  if (tartili) handleGradeChange(Number(event.target.value));
+                  else { const room = classrooms.find(item => String(item.id) === event.target.value); if (room) { setSelectedRoom(String(room.id)); handleGradeChange(Number(room.grade)); } }
+                }}
               >
-                {gradeOptions.map(grade => (
-                  <option key={grade} value={grade}>
-                    {formatGrade(grade, tartili)}
-                  </option>
-                ))}
+                {tartili ? gradeOptions.map(grade => <option key={grade} value={grade}>{formatGrade(grade, true)}</option>) : <><option value="" disabled>Pilih kelas</option>{classrooms.map(room => <option key={room.id} value={room.id}>{room.name}</option>)}</>}
               </select>
             </label>
 
