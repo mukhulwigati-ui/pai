@@ -610,10 +610,11 @@ export async function POST(
           tpId:
             finalTpId,
 
-          type,
+          type: specialAssessment ? type : { in: type.endsWith('ORAL') ? ['ORAL', 'TP_ORAL'] : ['WRITTEN', 'TP_WRITTEN'] },
           ...(specialAssessment ? { subjectId, academicYear, semester } : {}),
         },
 
+        orderBy: { id: 'desc' },
         select: {
           id: true,
         },
