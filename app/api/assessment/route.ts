@@ -579,6 +579,7 @@ export async function POST(
       if (!specialAssessment) {
         academicYear = normalizeText(activeSettings?.academicYear);
         semester = configuredSemester;
+        if (normalizeText(body?.academicYear) !== academicYear || toPositiveInteger(body?.semester) !== semester) return errorResponse('Periode formulir sudah berubah. Muat ulang halaman.', 409);
         if (!academicYear || !/^\d{4}\/\d{4}$/.test(academicYear)) return errorResponse('Tahun ajaran aktif tidak valid.', 400);
       }
       if (tp.cp.subject.name.trim().toLowerCase() === "tahfidz al qur'an") {
@@ -1019,7 +1020,8 @@ export async function DELETE(
     if (!academicYear || semester === null || assessment.academicYear !== academicYear || assessment.semester !== semester) {
       return errorResponse('Nilai historis atau tanpa periode tidak dapat dihapus melalui periode aktif.', 409);
     }
-    const deleted = await prisma.assessment.deleteMany({ where: { id, academicYear, semester } });
+    if (normalizeText(body?.academicYear) !== academicYear || toPositiveInteger(body?.semester) !== semester || toScore(body?.expectedScore) !== assessment.score) return errorResponse('Nilai atau periode sudah berubah. Muat ulang halaman.', 409);
+    const deleted = await prisma.assessment.deleteMany({ where: { id, academicYear, semester, score: assessment.score } });
     if (!deleted.count) return errorResponse('Nilai sudah berubah atau tidak tersedia.', 409);
 
     return NextResponse.json(
