@@ -1587,21 +1587,22 @@ export default function AssessmentPage() {
         }
       }
 
-      if (
-        requests.length ===
-        0
-      ) {
-        showMessage(
-          'Belum ada nilai yang diisi.',
-          'error'
-        );
-
+      const deletions = assessments.filter(assessment => {
+        if (!assessment.id || !filteredStudents.some(student => student.id === assessment.studentId)) return false;
+        const type = String(assessment.type).toUpperCase();
+        const matches = activeTarget.targetType === 'TP'
+          ? assessment.tpId === activeTarget.data?.id && ['ORAL', 'WRITTEN', 'TP_ORAL', 'TP_WRITTEN'].includes(type)
+          : matchesSpecialAssessment(assessment, activeTarget.targetType);
+        if (!matches) return false;
+        if (assessment.academicYear != null && assessment.academicYear !== academicYear) return false;
+        if (assessment.semester != null && assessment.semester !== activeSemester) return false;
+        return scoresMap[`${assessment.studentId}-${type.endsWith('ORAL') ? 'ORAL' : 'WRITTEN'}`] === '';
+      });
+      if (!requests.length && !deletions.length) {
+        showMessage('Tidak ada perubahan nilai.', 'success');
         return;
       }
-
-      /* ------------------------------------------------------
-         SAVE
-      ------------------------------------------------------ */
+      if (deletions.length && !window.confirm(`Hapus permanen ${deletions.length} nilai pada formulir ini, termasuk nilai tanpa periode yang dipilih? `)) return;
 
       setLoading(
         true
@@ -1658,8 +1659,17 @@ export default function AssessmentPage() {
             )
           );
 
+        for (const assessment of deletions) {
+          const response = await fetch('/api/assessment', {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: assessment.id, expectedScore: assessment.score, academicYear, semester: activeSemester, allowUnassigned: true }),
+          });
+          if (!response.ok) throw new Error(await getApiError(response, 'Gagal menghapus nilai.'));
+        }
+
         showMessage(
-          `${results.length} nilai asesmen berhasil disimpan.`,
+          `${results.length} nilai disimpan, ${deletions.length} nilai dihapus.`,
           'success'
         );
 
@@ -2507,7 +2517,20 @@ export default function AssessmentPage() {
                 Nilai yang diizinkan: 0–100
               </p>
 
-              <div className="flex justify-end gap-3">
+              <div className="flex flex-wrap justify-end gap-3">
+                <button type="button" disabled={loading} onClick={() => {
+                  setScoresMap(previous => {
+                    const next = { ...previous };
+                    for (const student of filteredStudents) {
+                      next[`${student.id}-ORAL`] = '';
+                      next[`${student.id}-WRITTEN`] = '';
+                    }
+                    return next;
+                  });
+                }} className="rounded-sm border border-red-600 px-4 py-2.5 font-bold text-red-700 hover:bg-red-50 disabled:opacity-50">
+                  Kosongkan Semua Nilai
+                </button>
+
 
                 <button
                   type="button"
