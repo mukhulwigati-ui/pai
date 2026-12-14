@@ -898,8 +898,15 @@ export async function DELETE(
        BODY
     -------------------------------------------------------- */
 
-    const body =
-      await request.json();
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      return errorResponse('JSON permintaan tidak valid.', 400);
+    }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return errorResponse('Data penghapusan tidak valid.', 400);
+    }
 
     const id =
       toPositiveInteger(
@@ -1018,6 +1025,9 @@ export async function DELETE(
     const semester = ['ganjil', '1', 'semester 1'].includes(label) ? 1 : ['genap', '2', 'semester 2'].includes(label) ? 2 : null;
     if (!academicYear || semester === null || assessment.academicYear !== academicYear || assessment.semester !== semester) {
       return errorResponse('Nilai historis atau tanpa periode tidak dapat dihapus melalui periode aktif.', 409);
+    }
+    if (typeof body.expectedScore !== 'number' || !Number.isInteger(body.expectedScore) || body.expectedScore < 0 || body.expectedScore > 100) {
+      return errorResponse('Nilai pembanding wajib berupa angka 0–100.', 400);
     }
     if (normalizeText(body?.academicYear) !== academicYear || toPositiveInteger(body?.semester) !== semester || toScore(body?.expectedScore) !== assessment.score) return errorResponse('Nilai atau periode sudah berubah. Muat ulang halaman.', 409);
     const deleted = await prisma.assessment.deleteMany({ where: { id, academicYear, semester, score: assessment.score } });
