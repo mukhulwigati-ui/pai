@@ -65,7 +65,7 @@ export default function HalaqahPage() {
     finally { setBusy(false); }
   }
   async function openScores(group: Group) {
-    if (!group.members.length || !group.cps.some(cp => cp.semester === period.semester && cp.tps.length > 0)) { setMessage('Lengkapi anggota dan CP/TP melalui Edit Halaqah sebelum input nilai.'); return; }
+    if (!group.members.length || !group.cps.some(cp => cp.grade === group.jilid && cp.semester === period.semester && cp.tps.length > 0)) { setMessage('Lengkapi anggota dan CP/TP melalui Edit Halaqah sebelum input nilai.'); return; }
     setSelected(group); setView('scores'); setTpId(''); setScores({}); setDirty({}); setScoresReady(false); setBusy(true); setMessage('');
     try {
       const response = await fetch('/api/assessment', { cache: 'no-store' });
@@ -78,9 +78,9 @@ export default function HalaqahPage() {
       const tps = new Set(group.cps.filter(cp => cp.grade === group.jilid && cp.semester === period.semester).flatMap(cp => cp.tps.map(tp => tp.id)));
       const scoped = records.filter(record => (record.academicYear == null || record.academicYear === group.academicYear) && (record.semester == null || record.semester === group.semester) && members.has(record.studentId) && record.tpId != null && tps.has(record.tpId));
       setOriginalRecords(scoped);
-      for (const record of scoped) {
+      for (const record of [...scoped].sort((a, b) => Number(b.academicYear === group.academicYear && b.semester === group.semester) - Number(a.academicYear === group.academicYear && a.semester === group.semester) || b.id - a.id)) {
         const type = record.type === 'TP_ORAL' ? 'ORAL' : record.type === 'TP_WRITTEN' ? 'WRITTEN' : record.type;
-        if (record.tpId && members.has(record.studentId) && tps.has(record.tpId) && (type === 'ORAL' || type === 'WRITTEN')) values[keyFor(record.studentId, record.tpId, type)] = String(record.score);
+        if (record.tpId && members.has(record.studentId) && tps.has(record.tpId) && (type === 'ORAL' || type === 'WRITTEN')) values[keyFor(record.studentId, record.tpId, type)] ??= String(record.score);
       }
       setScores(values); setScoresReady(true);
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Gagal memuat nilai.'); }
