@@ -618,6 +618,8 @@ export async function GET(
     const latestAssessments = new Map<string, (typeof assessments)[number]>();
     for (const assessment of assessments) {
       if (!assessment.tp) continue;
+      if (assessment.academicYear != null && assessment.academicYear !== settings.academicYear) continue;
+      if (assessment.semester != null && assessment.semester !== activeSemester) continue;
       const type = normalizeUpper(assessment.type).replace(/^TP_/, '');
       latestAssessments.set(`${assessment.tp.id}:${type}`, assessment);
     }
