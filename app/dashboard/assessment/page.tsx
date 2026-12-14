@@ -718,11 +718,9 @@ export default function AssessmentPage() {
               (
                 cp
               ) =>
-                VALID_GRADES.includes(
-                  Number(
-                    cp.grade
-                  )
-                )
+                VALID_GRADES.includes(Number(cp.grade)) ||
+                ([7, 8].includes(Number(cp.grade)) &&
+                  sdSubjects.some(subject => Number(subject.id) === Number(cp.subjectId) && subject.name.trim().toLowerCase() === 'tartili'))
             )
           );
 
