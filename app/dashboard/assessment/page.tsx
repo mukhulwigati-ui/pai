@@ -1473,7 +1473,7 @@ export default function AssessmentPage() {
             );
 
           if (
-            !Number.isFinite(
+            !Number.isInteger(
               score
             ) ||
             score < 0 ||
@@ -1535,7 +1535,7 @@ export default function AssessmentPage() {
             );
 
           if (
-            !Number.isFinite(
+            !Number.isInteger(
               score
             ) ||
             score < 0 ||
@@ -1611,6 +1611,8 @@ export default function AssessmentPage() {
       /* ------------------------------------------------------
          SAVE
       ------------------------------------------------------ */
+
+      if (deletions.length > 0 && !window.confirm(`Kosongkan ${deletions.length} nilai tersimpan pada periode ${academicYear}, semester ${activeSemester}?`)) return;
 
       setLoading(
         true
