@@ -621,7 +621,11 @@ export async function GET(
       if (assessment.academicYear != null && assessment.academicYear !== settings.academicYear) continue;
       if (assessment.semester != null && assessment.semester !== activeSemester) continue;
       const type = normalizeUpper(assessment.type).replace(/^TP_/, '');
-      latestAssessments.set(`${assessment.tp.id}:${type}`, assessment);
+      const key = `${assessment.tp.id}:${type}`;
+      const previous = latestAssessments.get(key);
+      const exactPeriod = assessment.academicYear === settings.academicYear && assessment.semester === activeSemester;
+      const previousExact = previous?.academicYear === settings.academicYear && previous?.semester === activeSemester;
+      if (!previousExact || exactPeriod) latestAssessments.set(key, assessment);
     }
 
     for (const assessment of latestAssessments.values()) {
