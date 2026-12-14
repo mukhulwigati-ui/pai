@@ -980,12 +980,7 @@ export async function DELETE(
         assessment.tp.cp
           ?.subject?.level !==
           SCHOOL_LEVEL ||
-        !VALID_GRADES.includes(
-          Number(
-            assessment.tp.cp
-              ?.grade
-          )
-        )
+        !(VALID_GRADES.includes(Number(assessment.tp.cp?.grade)) || ([7, 8].includes(Number(assessment.tp.cp?.grade)) && assessment.tp.cp?.subject?.name?.trim().toLowerCase() === 'tartili'))
       )
     ) {
       return errorResponse(
