@@ -926,11 +926,19 @@ export async function GET(
           null;
         tpAchievements: TpAchievement[];
         examResults: { sts: number | null; sas: number | null };
+        curriculumObjectives: string[];
       }> = [];
 
     let scoreRecordId =
       1;
 
+    // Curriculum context is not evidence of individual TP mastery.
+    const curriculum = await prisma.tP.findMany({
+      where: { cp: { semester: activeSemester, grade: classRoom.grade, subject: { level: SCHOOL_LEVEL, NOT: { name: { equals: 'Tartili', mode: 'insensitive' } } } } },
+      select: { description: true, cp: { select: { subject: { select: { name: true } } } } },
+      orderBy: { id: 'asc' },
+    });
+    const objectivesFor = (name: string) => [...new Set(curriculum.filter(tp => normalizeText(tp.cp.subject.name).toLowerCase() === name.toLowerCase()).map(tp => tp.description.trim()).filter(Boolean))];
     const sortedSubjects =
       Object.entries(
         subjectMap
@@ -977,6 +985,7 @@ export async function GET(
           score:
             oralScore,
 
+          curriculumObjectives: objectivesFor(subjectName),
           tpCode:
             null,
 
@@ -1003,6 +1012,7 @@ export async function GET(
           score:
             writtenScore,
 
+          curriculumObjectives: objectivesFor(subjectName),
           tpCode:
             null,
 

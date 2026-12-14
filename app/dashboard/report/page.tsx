@@ -67,6 +67,7 @@ type TpAchievement = {
 
 type ScoreRecord = {
   tpAchievements?: TpAchievement[];
+  curriculumObjectives?: string[];
   examResults?: { sts: number | null; sas: number | null };
   id: number;
   score:
@@ -477,20 +478,13 @@ function getCompetencyDescriptions(
   score: number | null,
   studentName: string,
   achievements: TpAchievement[] = [],
-  exams?: ScoreRecord['examResults']
+  objectives: string[] = []
 ) {
   if (score === null) return { achieved: `Nilai ${subjectName} belum tersedia.` };
   const valid = achievements.filter(item =>
     item.description?.trim() && Number.isFinite(item.score) &&
     item.score >= 0 && item.score <= 100
   );
-  if (!valid.length) {
-    const results = ([['STS', exams?.sts], ['SAS', exams?.sas]] as const)
-      .filter(([, value]) => typeof value === 'number' && Number.isFinite(value))
-      .map(([label, value]) => `${label} ${value}`);
-    if (results.length) return { achieved: `Ananda ${studentName} memperoleh nilai ${results.join(' dan ')} pada ${subjectName}. Rincian kompetensi per TP belum dinilai.` };
-    return { achieved: `Rincian kompetensi per TP ${subjectName} belum tersedia.` };
-  }
   const clean = (text: string) => text
     .replace(/[\u0600-\u06ff\u0750-\u077f\u08a0-\u08ff]/g, '')
     .replace(/^(?:peserta didik|siswa|murid|ananda)\s+(?:mampu|dapat)\s+/i, '')
@@ -521,6 +515,12 @@ function getCompetencyDescriptions(
     const limited = short.length <= 110 ? short : short.slice(0, 107).replace(/\s+\S*$/, '') + '…';
     return limited.charAt(0).toLowerCase() + limited.slice(1);
   };
+  if (!valid.length) {
+    const topics = [...new Set(objectives.map(topic).filter(Boolean))];
+    return { achieved: topics.length
+      ? `Tujuan pembelajaran ${subjectName} mencakup ${topics.slice(0, 2).join(' serta ')}. Pencapaian masing-masing tujuan belum dapat dirinci dari penilaian yang tersedia.`
+      : `Pencapaian tujuan pembelajaran ${subjectName} belum dapat dirinci dari penilaian yang tersedia.` };
+  }
   const buckets = new Map<string, number[]>();
   for (const item of valid) {
     const label = topic(item.description);
@@ -1977,7 +1977,7 @@ export default function ReportPage() {
                                 normalizeText(record.subjectName) === normalizeText(subject.name) &&
                                 typeMatches(record.type, 'ORAL')
                               )?.tpAchievements ?? [],
-                              scoreRecords.find(record => normalizeText(record.subjectName) === normalizeText(subject.name) && typeMatches(record.type, 'ORAL'))?.examResults
+                              scoreRecords.find(record => normalizeText(record.subjectName) === normalizeText(subject.name) && typeMatches(record.type, 'ORAL'))?.curriculumObjectives ?? []
                             );
 
                           return (
@@ -2109,7 +2109,7 @@ export default function ReportPage() {
                                 normalizeText(record.subjectName) === normalizeText(subject.name) &&
                                 typeMatches(record.type, 'WRITTEN')
                               )?.tpAchievements ?? [],
-                              scoreRecords.find(record => normalizeText(record.subjectName) === normalizeText(subject.name) && typeMatches(record.type, 'WRITTEN'))?.examResults
+                              scoreRecords.find(record => normalizeText(record.subjectName) === normalizeText(subject.name) && typeMatches(record.type, 'WRITTEN'))?.curriculumObjectives ?? []
                             );
 
                           return (
