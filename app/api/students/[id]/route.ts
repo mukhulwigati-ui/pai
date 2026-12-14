@@ -692,12 +692,19 @@ export async function DELETE(
        DELETE
     -------------------------------------------------------- */
 
-    await prisma.student.delete({
+    const deleted = await prisma.student.deleteMany({
       where: {
-        id:
-          studentId,
+        id: studentId,
+        assessments: { none: {} },
+        attendances: { none: {} },
+        homeroomNote: { none: {} },
+        personality: { none: {} },
+        tahfidzs: { none: {} },
+        promotions: { none: {} },
+        halaqahMembers: { none: {} },
       },
     });
+    if (!deleted.count) return NextResponse.json({ success: false, message: 'Siswa masih memiliki riwayat akademik atau sudah tidak tersedia. Nonaktifkan siswa untuk mempertahankan riwayat.' }, { status: 409 });
 
     return NextResponse.json(
       {

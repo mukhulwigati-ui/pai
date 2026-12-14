@@ -1,0 +1,10 @@
+BEGIN;
+ALTER TABLE "Personality" ADD COLUMN "academicYear" TEXT, ADD COLUMN "semester" INTEGER;
+CREATE UNIQUE INDEX "Personality_studentId_academicYear_semester_key" ON "Personality" ("studentId", "academicYear", "semester");
+CREATE UNIQUE INDEX "Personality_legacy_student_key" ON "Personality" ("studentId") WHERE "academicYear" IS NULL OR "semester" IS NULL;
+DROP INDEX "Personality_studentId_key";
+ALTER TABLE "HomeroomNote" ADD COLUMN "academicYear" TEXT, ADD COLUMN "semester" INTEGER;
+CREATE UNIQUE INDEX "HomeroomNote_studentId_academicYear_semester_key" ON "HomeroomNote" ("studentId", "academicYear", "semester");
+CREATE UNIQUE INDEX "HomeroomNote_legacy_student_key" ON "HomeroomNote" ("studentId") WHERE "academicYear" IS NULL OR "semester" IS NULL;
+DROP INDEX "HomeroomNote_studentId_key";
+COMMIT;

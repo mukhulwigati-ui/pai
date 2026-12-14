@@ -271,7 +271,7 @@ function isValidScoreString(
     Number(value);
 
   return (
-    Number.isFinite(
+    Number.isInteger(
       numeric
     ) &&
     numeric >= 0 &&
@@ -1473,7 +1473,7 @@ export default function AssessmentPage() {
             );
 
           if (
-            !Number.isFinite(
+            !Number.isInteger(
               score
             ) ||
             score < 0 ||
@@ -1506,9 +1506,8 @@ export default function AssessmentPage() {
                   ? 'ORAL'
                   : `${activeTarget.targetType}_ORAL`,
 
-              ...(activeTarget.targetType !== 'TP' ? {
-                subjectId: Number(selectedSubjectId), academicYear, semester: activeSemester,
-              } : {}),
+              academicYear, semester: activeSemester,
+              ...(activeTarget.targetType !== 'TP' ? { subjectId: Number(selectedSubjectId) } : {}),
 
               ...(activeTarget.targetType ===
                 'TP' &&
@@ -1536,7 +1535,7 @@ export default function AssessmentPage() {
             );
 
           if (
-            !Number.isFinite(
+            !Number.isInteger(
               score
             ) ||
             score < 0 ||
@@ -1569,9 +1568,8 @@ export default function AssessmentPage() {
                   ? 'WRITTEN'
                   : `${activeTarget.targetType}_WRITTEN`,
 
-              ...(activeTarget.targetType !== 'TP' ? {
-                subjectId: Number(selectedSubjectId), academicYear, semester: activeSemester,
-              } : {}),
+              academicYear, semester: activeSemester,
+              ...(activeTarget.targetType !== 'TP' ? { subjectId: Number(selectedSubjectId) } : {}),
 
               ...(activeTarget.targetType ===
                 'TP' &&
@@ -1587,9 +1585,20 @@ export default function AssessmentPage() {
         }
       }
 
+      const deletions = assessments.filter(assessment => {
+        if (!assessment.id || assessment.academicYear !== academicYear || assessment.semester !== activeSemester) return false;
+        if (!filteredStudents.some(student => student.id === assessment.studentId)) return false;
+        const type = String(assessment.type).toUpperCase();
+        const matches = activeTarget.targetType === 'TP'
+          ? assessment.tpId === activeTarget.data?.id && ['ORAL', 'WRITTEN', 'TP_ORAL', 'TP_WRITTEN'].includes(type)
+          : matchesSpecialAssessment(assessment, activeTarget.targetType);
+        if (!matches) return false;
+        const scoreType = type.endsWith('ORAL') ? 'ORAL' : 'WRITTEN';
+        return scoresMap[`${assessment.studentId}-${scoreType}`] === '';
+      });
+
       if (
-        requests.length ===
-        0
+        requests.length === 0 && deletions.length === 0
       ) {
         showMessage(
           'Belum ada nilai yang diisi.',
@@ -1602,6 +1611,8 @@ export default function AssessmentPage() {
       /* ------------------------------------------------------
          SAVE
       ------------------------------------------------------ */
+
+      if (deletions.length > 0 && !window.confirm(`Kosongkan ${deletions.length} nilai tersimpan pada periode ${academicYear}, semester ${activeSemester}?`)) return;
 
       setLoading(
         true
@@ -1658,12 +1669,20 @@ export default function AssessmentPage() {
             )
           );
 
-        showMessage(
-          `${results.length} nilai asesmen berhasil disimpan.`,
-          'success'
-        );
+        for (const assessment of deletions) {
+          const response = await fetch('/api/assessment', {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: assessment.id, academicYear, semester: activeSemester, expectedScore: assessment.score }),
+          });
+          if (!response.ok) throw new Error(await getApiError(response, 'Gagal menghapus nilai.'));
+        }
 
         await loadData();
+        showMessage(
+          `${results.length} nilai disimpan, ${deletions.length} nilai dikosongkan.`,
+          'success'
+        );
 
         /*
          * Jangan langsung tutup modal sebelum

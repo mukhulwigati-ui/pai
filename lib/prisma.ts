@@ -17,7 +17,10 @@ if (process.env.NODE_ENV !== "production") {
   globalForPrisma.pool = pool;
 }
 
-const adapter = new PrismaPg(pool);
+const schema = process.env.DATABASE_URL
+  ? new URL(process.env.DATABASE_URL).searchParams.get("schema") ?? "public"
+  : "public";
+const adapter = new PrismaPg(pool, { schema });
 
 const prisma =
   globalForPrisma.prisma ??

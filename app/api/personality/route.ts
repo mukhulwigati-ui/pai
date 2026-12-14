@@ -218,9 +218,18 @@ export async function GET(
        AMBIL DATA KEPRIBADIAN
     -------------------------------------------------------- */
 
+    const settings = await prisma.systemSetting.findFirst({ orderBy: { id: 'asc' } });
+    const academicYear = String(settings?.academicYear ?? '').trim();
+    const label = String(settings?.semester ?? '').trim().toLowerCase();
+    const semester = ['ganjil', '1', 'semester 1'].includes(label) ? 1 : ['genap', '2', 'semester 2'].includes(label) ? 2 : null;
+    const year = /^(\d{4})\/(\d{4})$/.exec(academicYear);
+    if (!year || Number(year[2]) !== Number(year[1]) + 1 || semester === null) {
+      return NextResponse.json({ success: false, message: 'Periode akademik belum valid.' }, { status: 400 });
+    }
     const personalities =
       await prisma.personality.findMany({
         where: {
+          academicYear, semester,
           className:
             classRoom.name,
         },
@@ -763,6 +772,14 @@ export async function POST(
        TRANSACTION
     -------------------------------------------------------- */
 
+    const settings = await prisma.systemSetting.findFirst({ orderBy: { id: 'asc' } });
+    const academicYear = String(settings?.academicYear ?? '').trim();
+    const label = String(settings?.semester ?? '').trim().toLowerCase();
+    const semester = ['ganjil', '1', 'semester 1'].includes(label) ? 1 : ['genap', '2', 'semester 2'].includes(label) ? 2 : null;
+    const year = /^(\d{4})\/(\d{4})$/.exec(academicYear);
+    if (!year || Number(year[2]) !== Number(year[1]) + 1 || semester === null) {
+      return NextResponse.json({ success: false, message: 'Periode akademik belum valid.' }, { status: 400 });
+    }
     const transaction =
       validRecords.map(
         (
@@ -770,8 +787,7 @@ export async function POST(
         ) =>
           prisma.personality.upsert({
             where: {
-              studentId:
-                item.studentId,
+              studentId_academicYear_semester: { studentId: item.studentId, academicYear, semester },
             },
 
             update: {
@@ -792,6 +808,7 @@ export async function POST(
             },
 
             create: {
+              academicYear, semester,
               studentId:
                 item.studentId,
 

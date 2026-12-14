@@ -882,7 +882,7 @@ export async function POST(request: Request) {
             });
 
             if (usedScores > 0) {
-              return 'SCORES';
+              return { kind: 'SCORES' as const, count: usedScores };
             }
 
             const usedHalaqahs = await tx.halaqah.count({
@@ -912,9 +912,9 @@ export async function POST(request: Request) {
           }
         );
 
-        if (result === 'SCORES') {
+        if (typeof result === 'object' && result.kind === 'SCORES') {
           return errorResponse(
-            'CP tidak dapat dihapus karena TP-nya sudah memiliki nilai siswa.',
+            `CP tidak dapat dihapus: masih ada ${result.count} record nilai siswa pada TP-nya, termasuk kemungkinan periode lama atau tanpa periode.`,
             409
           );
         }
@@ -963,7 +963,7 @@ export async function POST(request: Request) {
             });
 
             if (usedScores > 0) {
-              return 'SCORES';
+              return { kind: 'SCORES' as const, count: usedScores };
             }
 
             const usedHalaqahs = await tx.halaqah.count({
@@ -997,9 +997,9 @@ export async function POST(request: Request) {
           }
         );
 
-        if (result === 'SCORES') {
+        if (typeof result === 'object' && result.kind === 'SCORES') {
           return errorResponse(
-            'TP tidak dapat dihapus karena sudah memiliki nilai siswa.',
+            `TP tidak dapat dihapus: masih ada ${result.count} record nilai siswa dari seluruh kelas dan periode, termasuk kemungkinan nilai historis atau tanpa periode. Kosongkan nilai aktif melalui menu Penilaian; nilai historis tetap dilindungi.`,
             409
           );
         }
