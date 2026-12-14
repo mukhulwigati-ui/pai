@@ -2498,7 +2498,26 @@ export default function AssessmentPage() {
                 Nilai yang diizinkan: 0–100
               </p>
 
-              <div className="flex justify-end gap-3">
+              <div className="flex flex-wrap justify-end gap-3">
+                <button
+                  type="button"
+                  disabled={loading || !filteredStudents.some(student => ['ORAL', 'WRITTEN'].some(type => Boolean(scoresMap[`${student.id}-${type}`])))}
+                  onClick={() => {
+                    setScoresMap(previous => {
+                      const next = { ...previous };
+                      for (const student of filteredStudents) {
+                        next[`${student.id}-ORAL`] = '';
+                        next[`${student.id}-WRITTEN`] = '';
+                      }
+                      return next;
+                    });
+                    showMessage('Seluruh kolom nilai pada formulir ini dikosongkan. Klik Simpan Nilai dan konfirmasi untuk menerapkan penghapusan.', 'success');
+                  }}
+                  className="rounded-sm border border-red-600 px-4 py-2.5 text-base font-bold text-red-700 hover:bg-red-50 disabled:opacity-50"
+                >
+                  Kosongkan Semua Nilai
+                </button>
+
 
                 <button
                   type="button"
