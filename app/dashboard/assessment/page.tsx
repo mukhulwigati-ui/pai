@@ -248,14 +248,7 @@ function isInactiveClass(
 function getSemesterNumber(
   semester?: string | null
 ) {
-  return String(
-    semester ?? ''
-  )
-    .trim()
-    .toLowerCase() ===
-    'genap'
-    ? 2
-    : 1;
+  return ['genap', '2', 'semester 2'].includes(String(semester ?? '').trim().toLowerCase()) ? 2 : 1;
 }
 
 function isValidScoreString(
