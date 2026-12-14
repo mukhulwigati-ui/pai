@@ -365,6 +365,8 @@ export default function AssessmentPage() {
       null
     );
 
+  const [originalAssessments, setOriginalAssessments] = useState<Assessment[]>([]);
+  const [originalScores, setOriginalScores] = useState<Record<string, string>>({});
   const [
     scoresMap,
     setScoresMap,
@@ -1338,9 +1340,9 @@ export default function AssessmentPage() {
         }
       }
 
-      setScoresMap(
-        initialMap
-      );
+      setOriginalAssessments(assessments.filter(a => a.academicYear === academicYear && a.semester === activeSemester));
+      setOriginalScores({ ...initialMap });
+      setScoresMap(initialMap);
     };
 
   /* ==========================================================
@@ -1578,19 +1580,14 @@ export default function AssessmentPage() {
         }
       }
 
-      // Do not re-submit untouched values: another administrator may have edited them.
+      // Compare against the snapshot shown when the form was opened.
       const changedRequests = requests.filter(({ payload }) => {
-        const previous = assessments.find(assessment => {
-          if (assessment.studentId !== payload.studentId || assessment.academicYear !== academicYear || assessment.semester !== activeSemester) return false;
-          const type = String(assessment.type).toUpperCase().replace(/^TP_/, '');
-          return type === payload.type && (activeTarget.targetType === 'TP'
-            ? assessment.tpId === activeTarget.data?.id
-            : matchesSpecialAssessment(assessment, activeTarget.targetType));
-        });
-        return !previous || Number(previous.score) !== payload.score;
+        const key = `${payload.studentId}-${payload.type.endsWith('ORAL') ? 'ORAL' : 'WRITTEN'}`;
+        const original = originalScores[key];
+        return original === undefined || Number(original) !== payload.score;
       });
 
-      const deletions = assessments.filter(assessment => {
+      const deletions = originalAssessments.filter(assessment => {
         if (!assessment.id || assessment.academicYear !== academicYear || assessment.semester !== activeSemester) return false;
         if (!filteredStudents.some(student => student.id === assessment.studentId)) return false;
         const type = String(assessment.type).toUpperCase();
@@ -1598,8 +1595,8 @@ export default function AssessmentPage() {
           ? assessment.tpId === activeTarget.data?.id && ['ORAL', 'WRITTEN', 'TP_ORAL', 'TP_WRITTEN'].includes(type)
           : matchesSpecialAssessment(assessment, activeTarget.targetType);
         if (!matches) return false;
-        const scoreType = type.endsWith('ORAL') ? 'ORAL' : 'WRITTEN';
-        return scoresMap[`${assessment.studentId}-${scoreType}`] === '';
+        const key = `${assessment.studentId}-${type.endsWith('ORAL') ? 'ORAL' : 'WRITTEN'}`;
+        return originalScores[key] !== undefined && scoresMap[key] === '';
       });
 
       if (
@@ -1607,7 +1604,7 @@ export default function AssessmentPage() {
       ) {
         showMessage(
           'Tidak ada perubahan nilai untuk disimpan.',
-          'error'
+          'success'
         );
 
         return;
