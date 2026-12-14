@@ -1627,57 +1627,37 @@ export default function AssessmentPage() {
          * Request dijalankan paralel,
          * tetapi setiap response tetap diperiksa.
          */
-        const results =
-          await Promise.all(
-            changedRequests.map(
-              async (
-                requestItem
-              ) => {
-                const response =
-                  await fetch(
-                    '/api/assessment',
-                    {
-                      method:
-                        'POST',
-
-                      headers: {
-                        'Content-Type':
-                          'application/json',
-                      },
-
-                      body:
-                        JSON.stringify(
-                          { ...requestItem.payload, ...(isTartili ? { halaqahId: Number(selectedHalaqahId) } : {}) }
-                        ),
-                    }
-                  );
-
-                if (
-                  !response.ok
-                ) {
-                  const errorMessage =
-                    await getApiError(
-                      response,
-                      'Gagal menyimpan nilai.'
-                    );
-
-                  throw new Error(
-                    `${requestItem.studentName} (${requestItem.scoreType}): ${errorMessage}`
-                  );
-                }
-
-                return response;
-              }
-            )
-          );
-
-        for (const assessment of deletions) {
+        const results = await Promise.allSettled(changedRequests.map(async requestItem => {
           const response = await fetch('/api/assessment', {
-            method: 'DELETE',
+            method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ id: assessment.id, academicYear, semester: activeSemester, expectedScore: assessment.score }),
+            body: JSON.stringify({ ...requestItem.payload, ...(isTartili ? { halaqahId: Number(selectedHalaqahId) } : {}) }),
           });
-          if (!response.ok) throw new Error(await getApiError(response, 'Gagal menghapus nilai.'));
+          if (!response.ok) throw new Error(await getApiError(response, 'Gagal menyimpan nilai.'));
+          return response;
+        }));
+        let cleared = 0;
+        const failures = results.filter(result => result.status === 'rejected').length;
+        let deleteFailures = 0;
+        for (const assessment of deletions) {
+          try {
+            const response = await fetch('/api/assessment', {
+              method: 'DELETE',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ id: assessment.id, academicYear, semester: activeSemester, expectedScore: assessment.score }),
+            });
+            if (!response.ok) throw new Error(await getApiError(response, 'Gagal menghapus nilai.'));
+            cleared++;
+          } catch {
+            deleteFailures++;
+          }
+        }
+        if (failures || deleteFailures) {
+          await loadData();
+          setActiveTarget(null);
+          setScoresMap({});
+          showMessage(`${results.length - failures} nilai disimpan, ${cleared} dikosongkan, ${failures + deleteFailures} gagal. Buka kembali formulir untuk memeriksa nilai terbaru sebelum mengulang.`, 'error');
+          return;
         }
 
         await loadData();
@@ -1690,18 +1670,8 @@ export default function AssessmentPage() {
          * Jangan langsung tutup modal sebelum
          * pengguna sempat melihat hasil.
          */
-        window.setTimeout(
-          () => {
-            setActiveTarget(
-              null
-            );
-
-            setScoresMap(
-              {}
-            );
-          },
-          800
-        );
+        setActiveTarget(null);
+        setScoresMap({});
       } catch (
         error
       ) {
