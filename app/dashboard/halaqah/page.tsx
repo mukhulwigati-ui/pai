@@ -5,7 +5,7 @@ type Student = { id: number; fullname: string; class_name: string };
 type TP = { id: number; code?: string; description: string };
 type CP = { id: number; code: string; description: string; semester: number; grade: number; tps: TP[] };
 type Group = { id: number; name: string; jilid: number; academicYear: string; semester: number; teacherId: number | null; teacher?: { fullname: string } | null; cps: CP[]; members: Array<{ studentId: number; student?: Student }> };
-type Assessment = { studentId: number; tpId: number | null; type: string; score: number };
+type Assessment = { id: number; academicYear?: string | null; semester?: number | null; studentId: number; tpId: number | null; type: string; score: number };
 type ScoreType = 'ORAL' | 'WRITTEN';
 const jilidName = (jilid: number) => jilid === 8 ? 'Tahsin' : jilid === 7 ? 'Ghorib' : `Jilid ${jilid}`;
 const keyFor = (studentId: number, tpId: number, type: ScoreType) => `${studentId}:${tpId}:${type}`;
@@ -28,6 +28,7 @@ export default function HalaqahPage() {
   const [tpId, setTpId] = useState('');
   const [scores, setScores] = useState<Record<string, string>>({});
   const [dirty, setDirty] = useState<Record<string, boolean>>({});
+  const [originalRecords, setOriginalRecords] = useState<Assessment[]>([]);
   const [scoresReady, setScoresReady] = useState(false);
 
   async function load() {
@@ -75,7 +76,9 @@ export default function HalaqahPage() {
       const values: Record<string, string> = {};
       const members = new Set(group.members.map(member => member.studentId));
       const tps = new Set(group.cps.filter(cp => cp.grade === group.jilid && cp.semester === period.semester).flatMap(cp => cp.tps.map(tp => tp.id)));
-      for (const record of records) {
+      const scoped = records.filter(record => (record.academicYear == null || record.academicYear === group.academicYear) && (record.semester == null || record.semester === group.semester) && members.has(record.studentId) && record.tpId != null && tps.has(record.tpId));
+      setOriginalRecords(scoped);
+      for (const record of scoped) {
         const type = record.type === 'TP_ORAL' ? 'ORAL' : record.type === 'TP_WRITTEN' ? 'WRITTEN' : record.type;
         if (record.tpId && members.has(record.studentId) && tps.has(record.tpId) && (type === 'ORAL' || type === 'WRITTEN')) values[keyFor(record.studentId, record.tpId, type)] = String(record.score);
       }
@@ -89,18 +92,29 @@ export default function HalaqahPage() {
     if (!entries.length) { setMessage('Belum ada perubahan nilai.'); return; }
     for (const key of entries) {
       const value = scores[key]?.trim();
-      if (!value || !Number.isInteger(Number(value)) || Number(value) < 0 || Number(value) > 100) { setMessage('Isi nilai yang diubah dengan bilangan bulat 0–100. Mengosongkan kolom tidak menghapus nilai tersimpan.'); return; }
+      if (value && (!Number.isInteger(Number(value)) || Number(value) < 0 || Number(value) > 100)) { setMessage('Isi nilai yang diubah dengan bilangan bulat 0–100.'); return; }
     }
+    if (entries.some(key => !scores[key]?.trim()) && !window.confirm('Hapus nilai yang dikosongkan pada halaqah ini?')) return;
     setBusy(true); setMessage(''); let saved = 0;
     try {
       for (const key of entries) {
         const [studentId, targetTp, type] = key.split(':');
-        const response = await fetch('/api/assessment', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ studentId: Number(studentId), tpId: Number(targetTp), type, score: Number(scores[key]), halaqahId: selected.id }) });
+        if (!scores[key]?.trim()) {
+          for (const record of originalRecords.filter(record => record.studentId === Number(studentId) && record.tpId === Number(targetTp) && record.type.replace(/^TP_/, '') === type)) {
+            const response = await fetch('/api/assessment', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: record.id, expectedScore: record.score, academicYear: selected.academicYear, semester: selected.semester, allowUnassigned: true }) });
+            const result = await response.json();
+            if (!response.ok || result.success === false) throw new Error(result.message || 'Gagal menghapus nilai.');
+            setOriginalRecords(previous => previous.filter(item => item.id !== record.id));
+          }
+          saved++; setDirty(previous => ({ ...previous, [key]: false })); continue;
+        }
+        const response = await fetch('/api/assessment', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ studentId: Number(studentId), tpId: Number(targetTp), type, score: Number(scores[key]), halaqahId: selected.id, academicYear: selected.academicYear, semester: selected.semester }) });
         const result = await response.json();
         if (!response.ok || result.success === false) throw new Error(result.message || 'Gagal menyimpan nilai.');
         saved++; setDirty(previous => ({ ...previous, [key]: false }));
       }
-      setMessage(`${saved} nilai berhasil disimpan dan dapat dibaca oleh rapor.`);
+      await openScores(selected);
+      setMessage(`${saved} perubahan nilai berhasil disimpan.`);
     } catch (error) { setMessage(`${saved} nilai sudah disimpan. ${error instanceof Error ? error.message : 'Gagal menyimpan.'} Perubahan yang belum tersimpan tetap tersedia; klik Simpan lagi.`); }
     finally { setBusy(false); }
   }
