@@ -854,7 +854,7 @@ export default function AssessmentPage() {
   const [selectedHalaqahId, setSelectedHalaqahId] = useState('');
   const isTahfidz = subjects.some(item => String(item.id) === selectedSubjectId && item.name.trim().toLowerCase() === "tahfidz al qur'an");
   const isTartili = subjects.some(item => String(item.id) === selectedSubjectId && item.name.trim().toLowerCase() === 'tartili');
-  const selectedHalaqah = halaqahs.find(item => String(item.id) === selectedHalaqahId);
+  const selectedHalaqah = halaqahs.find(item => String(item.id) === selectedHalaqahId && item.academicYear === academicYear && item.semester === activeSemester);
   useEffect(() => {
     if (!isTartili) return;
     let cancelled = false;
@@ -865,7 +865,7 @@ export default function AssessmentPage() {
       if (!cancelled) setHalaqahs(result.data || []);
     }).catch(error => { if (!cancelled) showMessage(error.message, 'error'); });
     return () => { cancelled = true; };
-  }, [isTartili]);
+  }, [isTartili, academicYear, activeSemester]);
 
   /* ==========================================================
      SELECTED CLASS DATA

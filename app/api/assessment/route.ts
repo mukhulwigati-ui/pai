@@ -579,7 +579,7 @@ export async function POST(
         const semester = /genap|2/i.test(settings?.semester || '') ? 2 : 1;
         const group = halaqahId ? await prisma.halaqah.findFirst({
           where: { id: halaqahId, jilid: tp.cp.grade, active: true, academicYear: settings?.academicYear || '', semester,
-            members: { some: { studentId, leftAt: null } }, cps: { some: { id: tp.cpId } } },
+            members: { some: { studentId, leftAt: null } } },
         }) : null;
         if (!group || tp.cp.semester !== semester) return errorResponse('Pilih halaqah aktif dengan anggota dan CP Tartili yang sesuai periode aktif.', 400);
       } else if (tp.cp.grade !== classRoom.grade) {
@@ -610,9 +610,10 @@ export async function POST(
           tpId:
             finalTpId,
 
-          type,
+          type: specialAssessment ? type : { in: [type, `TP_${type}`] },
           ...(specialAssessment ? { subjectId, academicYear, semester } : {}),
         },
+        orderBy: { id: 'desc' },
 
         select: {
           id: true,
@@ -1001,6 +1002,7 @@ export async function DELETE(
         typeof body.expectedScore !== 'number' || body.expectedScore !== assessment.score ||
         (assessment.academicYear != null && assessment.academicYear !== year) ||
         (assessment.semester != null && assessment.semester !== semester) ||
+        (assessment.tp != null && assessment.tp.cp.semester !== semester) ||
         ((assessment.academicYear == null || assessment.semester == null) && body.allowUnassigned !== true)) {
       return errorResponse('Nilai atau periode tidak sesuai. Muat ulang formulir.', 409);
     }
