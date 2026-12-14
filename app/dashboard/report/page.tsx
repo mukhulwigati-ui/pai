@@ -67,6 +67,7 @@ type TpAchievement = {
 
 type ScoreRecord = {
   tpAchievements?: TpAchievement[];
+  examResults?: { sts: number | null; sas: number | null };
   id: number;
   score:
     | number
@@ -475,7 +476,8 @@ function getCompetencyDescriptions(
   subjectName: string,
   score: number | null,
   studentName: string,
-  achievements: TpAchievement[] = []
+  achievements: TpAchievement[] = [],
+  exams?: ScoreRecord['examResults']
 ) {
   if (score === null) return { achieved: `Nilai ${subjectName} belum tersedia.` };
   const valid = achievements.filter(item =>
@@ -483,7 +485,11 @@ function getCompetencyDescriptions(
     item.score >= 0 && item.score <= 100
   );
   if (!valid.length) {
-    return { achieved: `Rincian pencapaian ${subjectName} Ananda ${studentName} belum tersedia.` };
+    const results = ([['STS', exams?.sts], ['SAS', exams?.sas]] as const)
+      .filter(([, value]) => typeof value === 'number' && Number.isFinite(value))
+      .map(([label, value]) => `${label} ${value}`);
+    if (results.length) return { achieved: `Ananda ${studentName} memperoleh nilai ${results.join(' dan ')} pada ${subjectName}. Rincian kompetensi per TP belum dinilai.` };
+    return { achieved: `Rincian kompetensi per TP ${subjectName} belum tersedia.` };
   }
   const clean = (text: string) => text
     .replace(/[\u0600-\u06ff\u0750-\u077f\u08a0-\u08ff]/g, '')
@@ -1970,7 +1976,8 @@ export default function ReportPage() {
                               scoreRecords.find(record =>
                                 normalizeText(record.subjectName) === normalizeText(subject.name) &&
                                 typeMatches(record.type, 'ORAL')
-                              )?.tpAchievements ?? []
+                              )?.tpAchievements ?? [],
+                              scoreRecords.find(record => normalizeText(record.subjectName) === normalizeText(subject.name) && typeMatches(record.type, 'ORAL'))?.examResults
                             );
 
                           return (
@@ -2101,7 +2108,8 @@ export default function ReportPage() {
                               scoreRecords.find(record =>
                                 normalizeText(record.subjectName) === normalizeText(subject.name) &&
                                 typeMatches(record.type, 'WRITTEN')
-                              )?.tpAchievements ?? []
+                              )?.tpAchievements ?? [],
+                              scoreRecords.find(record => normalizeText(record.subjectName) === normalizeText(subject.name) && typeMatches(record.type, 'WRITTEN'))?.examResults
                             );
 
                           return (
