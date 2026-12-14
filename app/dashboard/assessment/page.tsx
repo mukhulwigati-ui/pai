@@ -1127,6 +1127,8 @@ export default function AssessmentPage() {
               ) =>
                 assessment.studentId ===
                   student.id &&
+                (assessment.academicYear == null || assessment.academicYear === academicYear) &&
+                (assessment.semester == null || assessment.semester === activeSemester) &&
                 Number(
                   assessment.tpId
                 ) ===
@@ -1148,6 +1150,8 @@ export default function AssessmentPage() {
               ) =>
                 assessment.studentId ===
                   student.id &&
+                (assessment.academicYear == null || assessment.academicYear === academicYear) &&
+                (assessment.semester == null || assessment.semester === activeSemester) &&
                 Number(
                   assessment.tpId
                 ) ===
@@ -1262,6 +1266,8 @@ export default function AssessmentPage() {
               ) =>
                 assessment.studentId ===
                   student.id &&
+                (assessment.academicYear == null || assessment.academicYear === academicYear) &&
+                (assessment.semester == null || assessment.semester === activeSemester) &&
                 Number(
                   assessment.tpId
                 ) ===
@@ -1283,6 +1289,8 @@ export default function AssessmentPage() {
               ) =>
                 assessment.studentId ===
                   student.id &&
+                (assessment.academicYear == null || assessment.academicYear === academicYear) &&
+                (assessment.semester == null || assessment.semester === activeSemester) &&
                 Number(
                   assessment.tpId
                 ) ===
