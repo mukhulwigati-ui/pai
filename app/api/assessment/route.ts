@@ -227,7 +227,7 @@ export async function GET() {
                 cp: {
                   OR: [
                     { grade: { in: VALID_GRADES } },
-                    { grade: 7, subject: { name: { equals: 'Tartili', mode: 'insensitive' } } },
+                    { grade: { in: [7, 8] }, subject: { name: { equals: 'Tartili', mode: 'insensitive' } } },
                   ],
 
                   semester: {
@@ -999,7 +999,7 @@ export async function DELETE(
           ?.subject?.level !==
           SCHOOL_LEVEL ||
         (!VALID_GRADES.includes(Number(assessment.tp.cp?.grade)) &&
-          !(assessment.tp.cp?.grade === 7 && assessment.tp.cp?.subject?.name.trim().toLowerCase() === 'tartili'))
+          !([7, 8].includes(Number(assessment.tp.cp?.grade)) && assessment.tp.cp?.subject?.name.trim().toLowerCase() === 'tartili'))
       )
     ) {
       return errorResponse(
