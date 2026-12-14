@@ -723,11 +723,7 @@ export default function AssessmentPage() {
               (
                 cp
               ) =>
-                VALID_GRADES.includes(
-                  Number(
-                    cp.grade
-                  )
-                )
+                (VALID_GRADES.includes(Number(cp.grade)) || ([7, 8].includes(Number(cp.grade)) && normalizeText(cp.subject?.name) === 'tartili'))
             )
           );
 
@@ -1043,7 +1039,7 @@ export default function AssessmentPage() {
                 targetName;
 
             const matchGrade = isTartili
-              ? Boolean(selectedHalaqah?.cps.some(item => item.id === cp.id))
+              ? Number(cp.grade) === classGrade && Boolean(selectedHalaqah?.cps.some(item => item.id === cp.id))
               : Number(cp.grade) === classGrade;
 
             const cpSemester =

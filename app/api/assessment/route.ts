@@ -220,11 +220,7 @@ export async function GET() {
 
               tp: {
                 cp: {
-                  grade: {
-                    in:
-                      VALID_GRADES,
-                  },
-
+                  OR: [{ grade: { in: VALID_GRADES } }, { grade: { in: [7, 8] }, subject: { name: { equals: 'Tartili', mode: 'insensitive' } } }],
                   semester: {
                     in:
                       VALID_SEMESTERS,
@@ -582,7 +578,7 @@ export async function POST(
         const settings = await prisma.systemSetting.findFirst({ orderBy: { id: 'asc' } });
         const semester = /genap|2/i.test(settings?.semester || '') ? 2 : 1;
         const group = halaqahId ? await prisma.halaqah.findFirst({
-          where: { id: halaqahId, active: true, academicYear: settings?.academicYear || '', semester,
+          where: { id: halaqahId, jilid: tp.cp.grade, active: true, academicYear: settings?.academicYear || '', semester,
             members: { some: { studentId, leftAt: null } }, cps: { some: { id: tp.cpId } } },
         }) : null;
         if (!group || tp.cp.semester !== semester) return errorResponse('Pilih halaqah aktif dengan anggota dan CP Tartili yang sesuai periode aktif.', 400);
@@ -984,12 +980,7 @@ export async function DELETE(
         assessment.tp.cp
           ?.subject?.level !==
           SCHOOL_LEVEL ||
-        !VALID_GRADES.includes(
-          Number(
-            assessment.tp.cp
-              ?.grade
-          )
-        )
+        !(VALID_GRADES.includes(Number(assessment.tp.cp?.grade)) || ([7, 8].includes(Number(assessment.tp.cp?.grade)) && assessment.tp.cp?.subject?.name?.trim().toLowerCase() === 'tartili'))
       )
     ) {
       return errorResponse(
