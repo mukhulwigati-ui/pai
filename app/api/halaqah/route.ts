@@ -173,7 +173,7 @@ export async function GET() {
         const cps = await tx.cP.findMany({
           where: {
             subject: tartiliSubjectScope(),
-            grade: { gte: 1, lte: 7 },
+            grade: { gte: 1, lte: 8 },
             semester: { in: [1, 2] },
           },
           include: {
@@ -336,7 +336,7 @@ export async function POST(request: Request) {
       !name.trim() ||
       name.trim().length > 100 ||
       !positive(jilid) ||
-      jilid > 7 ||
+      jilid > 8 ||
       typeof academicYear !== 'string' ||
       !/^\d{4}\/\d{4}$/.test(academicYear.trim()) ||
       !positive(semester) ||
@@ -348,7 +348,7 @@ export async function POST(request: Request) {
     ) {
       return fail(
         'Lengkapi nama, jilid, periode, guru, dan anggota dengan benar. ' +
-        'Jilid yang tersedia adalah 1–6 dan 7 untuk Ghorib.'
+        'Jilid yang tersedia adalah 1–6 dan 7 untuk Ghorib, dan 8 untuk Tahsin.'
       );
     }
 
