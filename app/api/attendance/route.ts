@@ -1023,8 +1023,8 @@ export async function POST(
          CARI ABSENSI SISWA DI TANGGAL YANG SAMA
       ------------------------------------------------------ */
 
-      const existingAttendance =
-        await prisma.attendance.findFirst({
+      const matchingAttendances =
+        await prisma.attendance.findMany({
           where: {
             studentId:
               student.id,
@@ -1038,10 +1038,22 @@ export async function POST(
             },
           },
 
+          take: 2,
           select: {
             id: true,
           },
         });
+
+      if (matchingAttendances.length > 1) {
+        skippedCount++;
+        errors.push({
+          row: item.row,
+          studentId: student.id,
+          message: 'Terdapat lebih dari satu catatan kehadiran pada tanggal ini. Data lama tidak diubah.',
+        });
+        continue;
+      }
+      const existingAttendance = matchingAttendances[0];
 
       /* ------------------------------------------------------
          HARI
