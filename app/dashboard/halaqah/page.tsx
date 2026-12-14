@@ -80,7 +80,7 @@ export default function HalaqahPage() {
       setOriginalRecords(scoped);
       for (const record of scoped) {
         const type = record.type === 'TP_ORAL' ? 'ORAL' : record.type === 'TP_WRITTEN' ? 'WRITTEN' : record.type;
-        if (record.tpId && members.has(record.studentId) && tps.has(record.tpId) && (type === 'ORAL' || type === 'WRITTEN')) values[keyFor(record.studentId, record.tpId, type)] = String(record.score);
+        if (record.tpId && members.has(record.studentId) && tps.has(record.tpId) && (type === 'ORAL' || type === 'WRITTEN')) values[keyFor(record.studentId, record.tpId, type)] ??= String(record.score);
       }
       setScores(values); setScoresReady(true);
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Gagal memuat nilai.'); }
