@@ -1587,9 +1587,20 @@ export default function AssessmentPage() {
         }
       }
 
+      const deletions = assessments.filter(assessment => {
+        if (!assessment.id || assessment.academicYear !== academicYear || assessment.semester !== activeSemester) return false;
+        if (!filteredStudents.some(student => student.id === assessment.studentId)) return false;
+        const type = String(assessment.type).toUpperCase();
+        const matches = activeTarget.targetType === 'TP'
+          ? assessment.tpId === activeTarget.data?.id && ['ORAL', 'WRITTEN', 'TP_ORAL', 'TP_WRITTEN'].includes(type)
+          : matchesSpecialAssessment(assessment, activeTarget.targetType);
+        if (!matches) return false;
+        const scoreType = type.endsWith('ORAL') ? 'ORAL' : 'WRITTEN';
+        return scoresMap[`${assessment.studentId}-${scoreType}`] === '';
+      });
+
       if (
-        requests.length ===
-        0
+        requests.length === 0 && deletions.length === 0
       ) {
         showMessage(
           'Belum ada nilai yang diisi.',
@@ -1658,8 +1669,17 @@ export default function AssessmentPage() {
             )
           );
 
+        for (const assessment of deletions) {
+          const response = await fetch('/api/assessment', {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: assessment.id }),
+          });
+          if (!response.ok) throw new Error(await getApiError(response, 'Gagal menghapus nilai.'));
+        }
+
         showMessage(
-          `${results.length} nilai asesmen berhasil disimpan.`,
+          `${results.length} nilai disimpan, ${deletions.length} nilai dikosongkan.`,
           'success'
         );
 
