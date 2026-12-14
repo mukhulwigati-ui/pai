@@ -1002,11 +1002,19 @@ export async function DELETE(
        DELETE
     -------------------------------------------------------- */
 
-    await prisma.assessment.delete({
-      where: {
-        id,
-      },
-    });
+    const settings = await prisma.systemSetting.findFirst({ orderBy: { id: 'asc' } });
+    const year = String(settings?.academicYear ?? '').trim();
+    const label = String(settings?.semester ?? '').trim().toLowerCase();
+    const semester = ['ganjil','1','semester 1'].includes(label) ? 1 : ['genap','2','semester 2'].includes(label) ? 2 : null;
+    if (!year || !semester || body.academicYear !== year || body.semester !== semester ||
+        typeof body.expectedScore !== 'number' || body.expectedScore !== assessment.score ||
+        (assessment.academicYear != null && assessment.academicYear !== year) ||
+        (assessment.semester != null && assessment.semester !== semester) ||
+        ((assessment.academicYear == null || assessment.semester == null) && body.allowUnassigned !== true)) {
+      return errorResponse('Nilai atau periode tidak sesuai. Muat ulang formulir.', 409);
+    }
+    const deleted = await prisma.assessment.deleteMany({ where: { id, score: assessment.score, academicYear: assessment.academicYear, semester: assessment.semester } });
+    if (!deleted.count) return errorResponse('Nilai sudah berubah.', 409);
 
     return NextResponse.json(
       {
