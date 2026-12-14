@@ -923,6 +923,7 @@ export async function GET(
         tpDescription:
           null;
         tpAchievements: TpAchievement[];
+        examResults: { sts: number | null; sas: number | null };
       }> = [];
 
     let scoreRecordId =
@@ -980,6 +981,7 @@ export async function GET(
           tpDescription:
             null,
           tpAchievements: categories.ORAL.achievements,
+          examResults: { sts: categories.ORAL.hasSts ? categories.ORAL.sts : null, sas: categories.ORAL.hasSas ? categories.ORAL.sas : null },
         });
       }
 
@@ -1005,6 +1007,7 @@ export async function GET(
           tpDescription:
             null,
           tpAchievements: categories.WRITTEN.achievements,
+          examResults: { sts: categories.WRITTEN.hasSts ? categories.WRITTEN.sts : null, sas: categories.WRITTEN.hasSas ? categories.WRITTEN.sas : null },
         });
       }
     }
