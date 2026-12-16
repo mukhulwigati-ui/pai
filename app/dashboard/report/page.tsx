@@ -1697,7 +1697,7 @@ export default function ReportPage() {
                     size={14}
                   />
 
-                  Cetak F4 / PDF
+                  Cetak A4 / PDF
 
                 </span>
 
@@ -1782,7 +1782,7 @@ export default function ReportPage() {
         !loadingReport && (
           <main className="report-screen overflow-x-auto bg-[#f0f0f1] px-3 py-6 print:overflow-visible print:bg-white print:p-0">
 
-            <div id="printable-report" className="report-document mx-auto w-[215.9mm] bg-white text-slate-900 shadow-[0_20px_60px_rgba(15,23,42,0.14)] print:w-full print:shadow-none">
+            <div id="printable-report" className="report-document mx-auto w-[210mm] bg-white text-slate-900 shadow-[0_20px_60px_rgba(15,23,42,0.14)] print:w-full print:shadow-none">
 
               {/* ==================================================
                   HEADER
@@ -2421,7 +2421,7 @@ export default function ReportPage() {
         .report-document .arabic { line-height: 1.6; }
         .report-document .report-block { margin-bottom: 16px; }
         @media print {
-          @page { size: 215.9mm 330mm; margin: 10mm; }
+          @page { size: A4 portrait; margin: 10mm; }
           body * { visibility: hidden !important; }
           #printable-report, #printable-report * { visibility: visible !important; }
           .control-panel { display: none !important; }
