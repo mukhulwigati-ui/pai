@@ -1,6 +1,7 @@
 
 generator client {
-  provider = "prisma-client-js"
+  provider = "prisma-client"
+  runtime  = "cloudflare"
   output   = "../generated/prisma"
 }
 
