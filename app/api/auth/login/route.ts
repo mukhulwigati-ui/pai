@@ -68,7 +68,7 @@ export async function POST(request: Request) {
     // CEK STATUS AKUN (AKTIF / NONAKTIF)
     // =========================================================
 
-    if (user.status === 'Nonaktif') {
+    if (String(user.status).trim().toLowerCase() !== 'aktif') {
       return NextResponse.json(
         {
           message: 'Akun Anda sedang dinonaktifkan sementara oleh Administrator.',
@@ -162,7 +162,7 @@ export async function POST(request: Request) {
     return response;
 
   } catch (error) {
-    console.error('LOGIN ERROR:', error);
+    console.error('LOGIN ERROR:', error instanceof Error ? error.name : 'UnknownError', error instanceof Error ? error.stack : undefined);
 
     return NextResponse.json(
       {
