@@ -4,9 +4,10 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "prisma generate && prisma migrate deploy && next build",
+    "build": "npm run prisma:generate && prisma migrate deploy && next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "prisma:generate": "node -e \"require('node:fs').rmSync('generated/prisma',{recursive:true,force:true})\" && prisma generate"
   },
   "dependencies": {
     "@google/genai": "^2.27.0",
