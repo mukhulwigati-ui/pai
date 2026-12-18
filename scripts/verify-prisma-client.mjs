@@ -18,7 +18,7 @@ const cls = join(dir, 'internal', 'class.ts');
 if (!existsSync(cls)) fail('internal/class.ts tidak ada.');
 const src = readFileSync(cls, 'utf8');
 
-if (!/query_compiler_fast_bg\.wasm\?module/.test(src)) {
+if (!/query_compiler_(fast|small)_bg\.wasm\?module/.test(src)) {
   fail('klien tidak memuat WASM lewat import "?module" (runtime bukan cloudflare).');
 }
 if (/new WebAssembly\.Module|wasm-base64/.test(src)) {
@@ -30,7 +30,7 @@ const walk = (d) =>
     const p = join(d, f);
     return statSync(p).isDirectory() ? walk(p) : [p];
   });
-const stale = walk(dir).filter((p) => /wasm-base64|\.(js|mjs)$/.test(p) && !p.endsWith('query_compiler_fast_bg.js'));
+const stale = walk(dir).filter((p) => /wasm-base64|\.(js|mjs)$/.test(p) && !/query_compiler_(fast|small)_bg\.js$/.test(p));
 if (stale.length) fail(`ada berkas klien lama: ${stale.join(', ')}`);
 
 console.log('verify-prisma-client: OK (cloudflare runtime, WASM via import ?module).');

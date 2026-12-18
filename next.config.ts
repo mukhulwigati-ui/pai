@@ -16,6 +16,8 @@ const nextConfig: NextConfig = {
       "node_modules/@cloudflare/workerd-*/**",
       "node_modules/@esbuild/**",
       "node_modules/typescript/**",
+      // OG image sudah statis (app/opengraph-image.png): @vercel/og, resvg, yoga tidak dipakai runtime.
+      "node_modules/next/dist/compiled/@vercel/og/**",
     ],
   },
 };

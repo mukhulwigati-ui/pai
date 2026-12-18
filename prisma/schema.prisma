@@ -2,6 +2,8 @@
 generator client {
   provider = "prisma-client"
   runtime  = "cloudflare"
+  // Varian WASM "small": ~0,47 MiB gzip lebih kecil daripada "fast" (batas ukuran Workers gratis).
+  compilerBuild = "small"
   output   = "../generated/prisma"
 }
 
