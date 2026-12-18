@@ -1,53 +1,47 @@
 import 'server-only';
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
-// ============================================================================
-// SUPABASE ADMIN CLIENT
-// ============================================================================
+// KHUSUS SERVER (komentar, moderasi, metrik kunjungan). Jangan import ke
+// Client Component.
 //
-// KHUSUS SERVER.
-//
-// Digunakan untuk:
-// - Menyimpan komentar
-// - Moderasi komentar
-// - Update status komentar
-// - Hapus komentar
-// - Operasi server lainnya yang membutuhkan Service Role
-//
-// JANGAN import file ini ke Client Component.
-//
-// ============================================================================
+// Env dibaca saat client dipakai, bukan saat modul dimuat: di Cloudflare
+// Workers process.env baru terisi ketika request masuk, dan saat build env
+// ini tidak tersedia. Client dibuat per akses di Workers agar tidak ada objek
+// I/O yang dibagi lintas request.
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const isWorkers =
+  typeof navigator !== 'undefined' &&
+  navigator.userAgent === 'Cloudflare-Workers';
 
-// ============================================================================
-// VALIDASI ENV
-// ============================================================================
+let cached: SupabaseClient | undefined;
 
-if (!supabaseUrl) {
-  throw new Error(
-    'NEXT_PUBLIC_SUPABASE_URL belum tersedia. Periksa file .env.local.'
-  );
-}
+function build(): SupabaseClient {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-if (!supabaseServiceRoleKey) {
-  throw new Error(
-    'SUPABASE_SERVICE_ROLE_KEY belum tersedia. Periksa file .env.local.'
-  );
-}
-
-// ============================================================================
-// CREATE ADMIN CLIENT
-// ============================================================================
-
-export const supabaseAdmin = createClient(
-  supabaseUrl,
-  supabaseServiceRoleKey,
-  {
-    auth: {
-      persistSession: false,
-      autoRefreshToken: false,
-    },
+  if (!url) {
+    throw new Error('NEXT_PUBLIC_SUPABASE_URL belum tersedia di environment runtime.');
   }
-);
+
+  if (!key) {
+    throw new Error('SUPABASE_SERVICE_ROLE_KEY belum tersedia di environment runtime.');
+  }
+
+  return createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+function getClient(): SupabaseClient {
+  if (isWorkers) return build();
+  cached ??= build();
+  return cached;
+}
+
+export const supabaseAdmin = new Proxy({} as SupabaseClient, {
+  get(_target, prop) {
+    const client = getClient();
+    const value = Reflect.get(client, prop, client);
+    return typeof value === 'function' ? value.bind(client) : value;
+  },
+});

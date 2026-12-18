@@ -15,6 +15,7 @@ import {
 } from '../../../../lib/blogger';
 
 import { supabaseAdmin } from '../../../../lib/supabase-admin';
+import { logError } from '../../../../lib/log';
 
 // ============================================================================
 // CONFIG
@@ -233,19 +234,13 @@ export default async function BlogDetail({
       );
 
     if (error) {
-      console.error(
-        'Gagal mengambil komentar dari Supabase:',
-        error
-      );
+      logError('Gagal mengambil komentar dari Supabase:', error);
     } else {
       comments =
         data ?? [];
     }
   } catch (error) {
-    console.error(
-      'Gagal memuat daftar komentar:',
-      error
-    );
+    logError('Gagal memuat daftar komentar:', error);
 
     comments = [];
   }
@@ -266,16 +261,10 @@ export default async function BlogDetail({
     );
 
     if (viewError) {
-      console.error(
-        'Gagal menambah jumlah view:',
-        viewError
-      );
+      logError('Gagal menambah jumlah view:', viewError);
     }
   } catch (error) {
-    console.error(
-      'Gagal mengirim metrik kunjungan:',
-      error
-    );
+    logError('Gagal mengirim metrik kunjungan:', error);
   }
 
   // ==========================================================================

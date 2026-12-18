@@ -2,11 +2,12 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma'; // Menggunakan instance prisma terpusat
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
-
-const JWT_SECRET = process.env.JWT_SECRET;
+import { logError } from '@/lib/log';
 
 export async function POST(request: Request) {
   try {
+    const JWT_SECRET = process.env.JWT_SECRET;
+
     // =========================================================
     // CEK JWT SECRET
     // =========================================================
@@ -68,7 +69,7 @@ export async function POST(request: Request) {
     // CEK STATUS AKUN (AKTIF / NONAKTIF)
     // =========================================================
 
-    if (user.status === 'Nonaktif') {
+    if (String(user.status).trim().toLowerCase() !== 'aktif') {
       return NextResponse.json(
         {
           message: 'Akun Anda sedang dinonaktifkan sementara oleh Administrator.',
@@ -82,9 +83,7 @@ export async function POST(request: Request) {
     // =========================================================
 
     if (!user.password) {
-      console.error(
-        `User ${identity_number} tidak memiliki password.`
-      );
+      console.error('auth.login: akun tanpa password (id=' + user.id + ')');
 
       return NextResponse.json(
         {
@@ -162,11 +161,12 @@ export async function POST(request: Request) {
     return response;
 
   } catch (error) {
-    console.error('LOGIN ERROR:', error);
+    const errorId = logError('auth.login', error);
 
     return NextResponse.json(
       {
         message: 'Terjadi kesalahan pada server saat login.',
+        ref: errorId,
       },
       {
         status: 500,

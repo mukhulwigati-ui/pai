@@ -2,6 +2,7 @@
 
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { logError } from "@/lib/log";
 
 export const dynamic = "force-dynamic";
 
@@ -15,12 +16,13 @@ export async function GET() {
       checkedAt: new Date().toISOString(),
     });
   } catch (error) {
-    console.error("Keep-alive error:", error);
+    const ref = logError("keep-alive", error);
 
     return NextResponse.json(
       {
         success: false,
         message: "Gagal menghubungi database",
+        ref,
       },
       { status: 500 }
     );

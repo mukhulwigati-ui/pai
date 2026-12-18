@@ -4,9 +4,11 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "prisma generate && prisma migrate deploy && next build",
+    "build": "npm run prisma:generate && prisma migrate deploy && next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "prisma:generate": "node -e \"require('node:fs').rmSync('generated/prisma',{recursive:true,force:true})\" && prisma generate && node scripts/verify-prisma-client.mjs",
+    "build:cloudflare": "npm pkg set name=senyum-web dependencies.next=16.5.2 dependencies.bcrypt=npm:bcryptjs@3.0.3 scripts.build=\"npm run prisma:generate && next build\" && sed -i 's/env(\"DIRECT_URL\")/process.env.DIRECT_URL/' prisma.config.ts && npm install --no-audit --no-fund @opennextjs/cloudflare@1.21.1 && bash -c \"$CF_SENYUM_BLOGGER_PATCH\" && npx opennextjs-cloudflare build"
   },
   "dependencies": {
     "@google/genai": "^2.27.0",

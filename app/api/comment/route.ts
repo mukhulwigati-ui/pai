@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-admin';
+import { logError } from '@/lib/log';
 
 // ============================================================================
 // CONFIG
@@ -122,10 +123,7 @@ export async function GET(request: NextRequest) {
       });
 
     if (error) {
-      console.error(
-        'GET comments Supabase error:',
-        error
-      );
+      logError('GET comments Supabase error:', error);
 
       return NextResponse.json(
         {
@@ -148,10 +146,7 @@ export async function GET(request: NextRequest) {
       }
     );
   } catch (error) {
-    console.error(
-      'GET comment API error:',
-      error
-    );
+    logError('GET comment API error:', error);
 
     return NextResponse.json(
       {
@@ -564,10 +559,7 @@ export async function POST(request: NextRequest) {
     // =========================================================================
 
     if (error) {
-      console.error(
-        'Supabase insert comment error:',
-        error
-      );
+      logError('Supabase insert comment error:', error);
 
       return NextResponse.json(
         {
@@ -600,10 +592,7 @@ export async function POST(request: NextRequest) {
       }
     );
   } catch (error) {
-    console.error(
-      'POST comment API error:',
-      error
-    );
+    logError('POST comment API error:', error);
 
     return NextResponse.json(
       {

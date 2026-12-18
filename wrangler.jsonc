@@ -1,0 +1,30 @@
+{
+  "name": "senyum-web",
+  "main": ".open-next/worker.js",
+  "minify": true,
+  "compatibility_date": "2026-12-16",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [
+    {
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "senyum-web"
+    }
+  ],
+  "images": {
+    "binding": "IMAGES"
+  },
+  "observability": {
+    "enabled": true
+  },
+  "previews": {
+    "images": {
+      "binding": "IMAGES"
+    }
+  }
+}
