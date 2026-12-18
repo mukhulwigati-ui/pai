@@ -1,6 +1,7 @@
 import prisma from '@/lib/prisma';
 import { cookies } from 'next/headers';
 import jwt from 'jsonwebtoken';
+import { logError } from '@/lib/log';
 
 export type AuthUser = {
   id: number;
@@ -84,7 +85,12 @@ export async function getAuthUser(): Promise<AuthUser | null> {
       fullname: account.fullname,
       role: normalizeRole(account.role),
     };
-  } catch {
+  } catch (error) {
+    // Token tidak valid/kedaluwarsa itu normal; error lain (mis. database) harus terlihat.
+    const name = (error as { name?: string } | null)?.name;
+    if (name !== 'JsonWebTokenError' && name !== 'TokenExpiredError' && name !== 'NotBeforeError') {
+      logError('auth.getAuthUser', error);
+    }
     return null;
   }
 }

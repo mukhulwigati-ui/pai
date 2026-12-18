@@ -7,7 +7,6 @@ import { jwtVerify } from 'jose';
 |--------------------------------------------------------------------------
 */
 
-const JWT_SECRET = process.env.JWT_SECRET;
 
 /*
 |--------------------------------------------------------------------------
@@ -93,6 +92,8 @@ export async function middleware(
   | JWT SECRET
   |--------------------------------------------------------------------------
   */
+
+  const JWT_SECRET = process.env.JWT_SECRET;
 
   if (!JWT_SECRET) {
     console.error(
