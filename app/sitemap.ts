@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next';
-import { getPages, getPosts, getSitemapPosts } from '../lib/blogger';
+import { getPages, getPosts } from '../lib/blogger';
+import { getSitemapPosts } from '../lib/blogger-sitemap';
 import { CATEGORY_LABELS, SITE_URL, categoryPath, staticPath, validDate } from '../lib/seo';
 
 export const dynamic = "force-dynamic";

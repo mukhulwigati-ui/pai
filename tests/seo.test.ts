@@ -68,3 +68,35 @@ test('sitemap follows Blogger pagination, omits empty categories and private rou
     globalThis.fetch = originalFetch;
   }
 });
+
+test('Cloudflare migrated Blogger feed adapter works without an API key', async () => {
+  const keys = ['BLOGGER_BLOG_ID', 'BLOG_ID', 'BLOGGER_API_KEY', 'NEXT_PUBLIC_BLOGGER_API_KEY'];
+  const saved = keys.map(key => process.env[key]);
+  const originalFetch = globalThis.fetch;
+  try {
+    keys.forEach(key => delete process.env[key]);
+    const starts: string[] = [];
+    globalThis.fetch = async input => {
+      const url = new URL(String(input));
+      assert.equal(url.hostname, 'www.blogger.com');
+      assert.equal(url.pathname, '/feeds/9179233071004791783/posts/default');
+      assert.equal(url.searchParams.get('key'), null);
+      const start = url.searchParams.get('start-index') || '';
+      starts.push(start);
+      const count = start === '1' ? 100 : 1;
+      const entries = Array.from({ length: count }, (_, i) => ({
+        link: [{ rel: 'alternate', href: `https://old.example/2026/01/post-${start}-${i}.html` }],
+        updated: { $t: '2026-01-02T00:00:00Z' },
+      }));
+      return Response.json({ feed: { entry: entries, 'openSearch$totalResults': { $t: '101' } } });
+    };
+    const { getSitemapPosts } = await import('../lib/blogger-sitemap');
+    const posts = await getSitemapPosts();
+    assert.equal(posts.length, 101);
+    assert.deepEqual(starts, ['1', '101']);
+    assert.equal(posts[100].updated, '2026-01-02T00:00:00Z');
+  } finally {
+    globalThis.fetch = originalFetch;
+    keys.forEach((key, i) => saved[i] === undefined ? delete process.env[key] : process.env[key] = saved[i]);
+  }
+});
