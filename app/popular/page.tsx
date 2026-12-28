@@ -5,6 +5,7 @@ import Sidebar from '@/components/Sidebar';
 import { getPosts } from '@/lib/blogger';
 import { supabase } from '@/lib/supabase';
 import Link from 'next/link';
+import { pageNumber, publicMetadata } from '@/lib/seo';
 
 // Memaksa halaman selalu mengambil data segar secara real-time
 export const revalidate = 0;
@@ -15,20 +16,18 @@ interface PopularPageProps {
 
 export async function generateMetadata({ searchParams }: PopularPageProps) {
   const { page } = await searchParams;
-  const currentPage = page ? parseInt(page, 10) : 1;
-  return {
-    title: `Berita & Artikel Terpopuler (Halaman ${currentPage}) - Guru Online`,
-    description: 'Daftar artikel, materi pembelajaran, dan perangkat ajar yang paling banyak dibaca oleh bapak/ibu guru di seluruh Indonesia.',
-    alternates: {
-      canonical: `https://www.guruonline.web.id/popular${currentPage > 1 ? `?page=${currentPage}` : ''}`,
-    },
-  };
+  const currentPage = pageNumber(page);
+  return publicMetadata(
+    `Berita & Artikel Terpopuler${currentPage > 1 ? ` - Halaman ${currentPage}` : ''}`,
+    'Daftar artikel, materi pembelajaran, dan perangkat ajar yang paling banyak dibaca oleh guru di Indonesia.',
+    `/popular${currentPage > 1 ? `?page=${currentPage}` : ''}`,
+  );
 }
 
 export default async function PopularPage({ searchParams }: PopularPageProps) {
   // 1. Tangkap parameter halaman aktif dari URL (?page=X)
   const { page } = await searchParams;
-  const currentPage = page ? parseInt(page, 10) : 1;
+  const currentPage = pageNumber(page);
   const itemsPerPage = 10; // Batasan muatan data: 10 artikel per halaman
 
   // 2. Ambil semua data artikel dari Blogger API

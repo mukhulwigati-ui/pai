@@ -5,10 +5,27 @@ import Footer from '../../../components/Footer';
 import Sidebar from '../../../components/Sidebar';
 import { getPosts } from '../../../lib/blogger';
 import Link from 'next/link';
+import type { Metadata } from 'next';
+import { categoryPath, pageNumber, publicMetadata } from '../../../lib/seo';
 
 interface CategoryProps {
   params: Promise<{ slug: string }>; // Sesuai dengan folder [slug]
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}
+
+export async function generateMetadata({ params, searchParams }: CategoryProps): Promise<Metadata> {
+  const { slug } = await params;
+  const page = pageNumber((await searchParams).page);
+  const posts = await getPosts();
+  const matching = posts.filter(post => post.labels.includes(slug));
+  const index = posts.length > 0 && matching.length > (page - 1) * 10;
+  const title = `${slug}${page > 1 ? ` - Halaman ${page}` : ''}`;
+  return publicMetadata(
+    title,
+    `Baca berita, artikel, dan referensi pendidikan tentang ${slug} di Senyum.or.id.`,
+    categoryPath(slug, page),
+    index,
+  );
 }
 
 export default async function CategoryPage({ params, searchParams }: CategoryProps) {
@@ -16,12 +33,12 @@ export default async function CategoryPage({ params, searchParams }: CategoryPro
   const resolvedSearchParams = await searchParams;
   
   // Konfigurasi Pagination
-  const page = Number(resolvedSearchParams['page']) || 1;
+  const page = pageNumber(resolvedSearchParams['page']);
   const pageSize = 10;
   
   // Ambil data
   const allPosts = await getPosts();
-  const decodedLabel = decodeURIComponent(slug);
+  const decodedLabel = slug;
   
   // Filter berdasarkan label
   const filteredPosts = allPosts.filter((post: any) => 
@@ -77,7 +94,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPro
               {Array.from({ length: totalPages }).map((_, i) => (
                 <Link 
                   key={i}
-                  href={`/category/${slug}?page=${i + 1}`}
+                  href={categoryPath(slug, i + 1)}
                   className={`px-4 py-2 rounded-lg font-bold ${
                     page === i + 1 
                       ? 'bg-orange-600 text-white' 

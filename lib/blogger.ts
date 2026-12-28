@@ -142,3 +142,34 @@ export async function getPageByPath(path: string) {
 
   return foundPage || null;
 }
+
+// Sitemap needs the complete public article inventory, not just the homepage's
+// 50 latest posts. Lightweight fields avoid downloading full article bodies.
+export type SitemapPost = Pick<BloggerPost, 'url' | 'published' | 'updated' | 'labels'>;
+
+export async function getSitemapPosts(): Promise<SitemapPost[]> {
+  if (!BLOG_ID || !API_KEY) throw new Error('Konfigurasi Blogger belum lengkap.');
+  const posts: SitemapPost[] = [];
+  const seenTokens = new Set<string>();
+  let pageToken: string | undefined;
+  do {
+    const url = new URL(`https://www.googleapis.com/blogger/v3/blogs/${BLOG_ID}/posts`);
+    url.searchParams.set('key', API_KEY);
+    url.searchParams.set('maxResults', '100');
+    url.searchParams.set('fetchBodies', 'false');
+    url.searchParams.set('fetchImages', 'false');
+    url.searchParams.set('fields', 'nextPageToken,items(url,published,updated,labels)');
+    if (pageToken) url.searchParams.set('pageToken', pageToken);
+
+    const response = await fetch(url, { next: { revalidate: 900 } });
+    if (!response.ok) throw new Error(`Sitemap Blogger gagal (HTTP ${response.status}).`);
+    const data = await response.json() as { items?: SitemapPost[]; nextPageToken?: string };
+    if (Array.isArray(data.items)) posts.push(...data.items);
+    pageToken = data.nextPageToken;
+    if (pageToken && (seenTokens.has(pageToken) || seenTokens.size >= 499)) {
+      throw new Error('Sitemap Blogger membutuhkan pemisahan sitemap atau token tidak valid.');
+    }
+    if (pageToken) seenTokens.add(pageToken);
+  } while (pageToken);
+  return posts;
+}

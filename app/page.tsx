@@ -1,4 +1,6 @@
 import React from 'react';
+import type { Metadata } from 'next';
+import { safeJsonLd } from '../lib/seo';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
 import HeroSection from '../components/HeroSection';
@@ -27,6 +29,18 @@ const SITE_DESCRIPTION =
 // Memastikan Vercel selalu mengambil data terbaru dari Blogger API
 // ketika halaman diakses.
 export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = {
+  title: { absolute: `${SITE_NAME} - Media Guru dan Pendidikan Indonesia` },
+  description: SITE_DESCRIPTION,
+  alternates: { canonical: SITE_URL + '/' },
+  openGraph: {
+    type: 'website', locale: 'id_ID', siteName: SITE_NAME,
+    url: SITE_URL + '/', title: `${SITE_NAME} - Media Guru dan Pendidikan Indonesia`,
+    description: SITE_DESCRIPTION,
+    images: [{ url: SITE_URL + '/opengraph-image', width: 1200, height: 630, alt: SITE_TAGLINE }],
+  },
+};
 
 // ============================================================================
 // HOME PAGE
@@ -68,17 +82,6 @@ export default async function Home() {
 
         publisher: {
           '@id': `${SITE_URL}/#organization`,
-        },
-
-        potentialAction: {
-          '@type': 'SearchAction',
-
-          target: {
-            '@type': 'EntryPoint',
-            urlTemplate: `${SITE_URL}/search?q={search_term_string}`,
-          },
-
-          'query-input': 'required name=search_term_string',
         },
 
         inLanguage: 'id-ID',
@@ -172,7 +175,7 @@ export default async function Home() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(jsonLdData),
+          __html: safeJsonLd(jsonLdData),
         }}
       />
 
@@ -232,6 +235,10 @@ export default async function Home() {
           [&_.text-teal-600]:text-[#087F8C]
         "
       >
+        <header className="space-y-2">
+          <h1 className="text-2xl font-bold md:text-3xl">Senyum Guru, Pendidikan Maju</h1>
+          <p className="text-sm text-gray-600">Berita pendidikan, informasi guru, perangkat ajar, materi pembelajaran, dan inspirasi mengajar untuk pendidik Indonesia.</p>
+        </header>
 
         {/* ============================================================ */}
         {/* EMPTY / ERROR STATE */}

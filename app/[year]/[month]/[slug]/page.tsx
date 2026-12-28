@@ -2,6 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
+import { safeJsonLd, summaryText, validDate } from '../../../../lib/seo';
 
 import Header from '../../../../components/Header';
 import Footer from '../../../../components/Footer';
@@ -56,13 +57,8 @@ export async function generateMetadata({
   // DESCRIPTION
   // ==========================================================================
 
-  const cleanSnippet = post.content
-    ? post.content
-        .replace(/<[^>]*>/g, '')
-        .replace(/\s+/g, ' ')
-        .substring(0, 160)
-        .trim()
-    : 'Informasi guru dan pendidikan Indonesia di Senyum.or.id.';
+  const cleanSnippet = post.snippet || summaryText(post.content) ||
+    'Informasi guru dan pendidikan Indonesia di Senyum.or.id.';
 
   const canonicalUrl =
     `${SITE_URL}${currentPath}`;
@@ -99,7 +95,9 @@ export async function generateMetadata({
         'id_ID',
 
       publishedTime:
-        post.published,
+        validDate(post.published),
+
+      modifiedTime: validDate(post.updated),
 
       images: [
         {
@@ -169,6 +167,30 @@ export default async function BlogDetail({
     await getPostByPath(currentPath);
 
   if (!post) notFound();
+
+  const authorName = post.author?.displayName || SITE_NAME;
+  const articleSchema = {
+    '@context': 'https://schema.org',
+    '@type': post.labels.includes('Berita') ? 'NewsArticle' : 'BlogPosting',
+    '@id': `${fullUrl}#article`,
+    mainEntityOfPage: { '@type': 'WebPage', '@id': fullUrl },
+    headline: post.title,
+    description: post.snippet || summaryText(post.content),
+    datePublished: validDate(post.published),
+    dateModified: validDate(post.updated),
+    author: {
+      '@type': authorName === SITE_NAME ? 'Organization' : 'Person',
+      name: authorName,
+    },
+    publisher: {
+      '@type': 'Organization',
+      '@id': `${SITE_URL}/#organization`,
+      name: SITE_NAME,
+      logo: { '@type': 'ImageObject', url: `${SITE_URL}/logo-senyum.png` },
+    },
+    ...(post.images?.length ? { image: post.images.map(image => image.url).filter(url => /^https?:\/\//i.test(url)) } : {}),
+    inLanguage: 'id-ID',
+  };
 
   // ==========================================================================
   // RELATED POSTS
@@ -296,6 +318,7 @@ export default async function BlogDetail({
             day: 'numeric',
             month: 'long',
             year: 'numeric',
+            timeZone: 'Asia/Jakarta',
           }
         );
 
@@ -309,6 +332,7 @@ export default async function BlogDetail({
           {
             hour: '2-digit',
             minute: '2-digit',
+            timeZone: 'Asia/Jakarta',
           }
         );
 
@@ -366,6 +390,8 @@ export default async function BlogDetail({
 
   return (
     <div className="min-h-screen bg-gray-50 font-sans text-[#373d45]">
+
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(articleSchema) }} />
 
       <Header />
 

@@ -4,9 +4,7 @@ import type { MetadataRoute } from "next";
 // CONFIG
 // ============================================================================
 
-const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL ||
-  "https://www.senyum.or.id";
+import { SITE_URL } from "../lib/seo";
 
 // ============================================================================
 // ROBOTS.TXT
@@ -24,11 +22,11 @@ export default function robots(): MetadataRoute.Robots {
         // Halaman internal / sistem tidak perlu masuk Google
         disallow: [
           "/api/",
-          "/admin/",
-          "/dashboard/",
-          "/login/",
-          "/auth/",
-          "/_next/",
+          "/admin",
+          "/dashboard",
+          "/auth",
+          // Login/search can be crawled to see their noindex directive.
+          // Do not block /_next/static or /_next/image: Google needs rendered assets.
         ],
       },
     ],
