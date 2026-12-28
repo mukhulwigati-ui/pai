@@ -3,6 +3,12 @@ import Header from '../../components/Header';
 import Footer from '../../components/Footer';
 import { getPosts } from '../../lib/blogger';
 import Link from 'next/link';
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = {
+  title: 'Pencarian Artikel',
+  robots: { index: false, follow: true, googleBot: { index: false, follow: true } },
+};
 
 // Fungsi pembantu untuk mengekstrak pathname secara aman
 const getSafePath = (urlStr: string) => {
@@ -24,6 +30,7 @@ async function SearchResults({ query }: { query: string }) {
 
   return (
     <div className="max-w-[652px] space-y-6 font-sans">
+      <p className="text-sm text-[#70757a]">{results.length} hasil ditemukan.</p>
       {results.length > 0 ? (
         results.map((post: any) => {
           const postPath = getSafePath(post.url);
@@ -91,7 +98,7 @@ export default async function SearchPage({
       <main className="max-w-[1000px] mx-auto px-4 md:px-8 py-8">
         <div className="mb-8 border-b border-gray-100 pb-4">
           <h1 className="text-sm text-[#70757a] font-normal font-sans">
-            Sekitar {query ? '35' : '120'} hasil ditemukan untuk <span className="font-bold text-gray-800">{query ? `"${query}"` : 'Semua Berita'}</span>
+            Hasil pencarian untuk <span className="font-bold text-gray-800">{query ? `"${query}"` : 'Semua Berita'}</span>
           </h1>
         </div>
 

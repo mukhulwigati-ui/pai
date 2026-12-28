@@ -96,19 +96,11 @@ export const metadata: Metadata = {
     telephone: false,
   },
 
-  // Halaman artikel sebaiknya menetapkan canonical URL-nya sendiri.
-  alternates: {
-    canonical: "/",
-    languages: {
-      "id-ID": "/",
-    },
-  },
-
+  // Canonical ditetapkan oleh setiap halaman publik, bukan diwariskan dari beranda.
   openGraph: {
     type: "website",
     locale: "id_ID",
 
-    url: SITE_URL,
     siteName: "Senyum.or.id",
     title: SITE_TITLE,
 

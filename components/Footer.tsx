@@ -103,7 +103,7 @@ export default function Footer() {
 
       <div className="max-w-[1000px] mx-auto px-5 border-t border-gray-200/60 py-5">
         <p className="text-center text-xs font-semibold text-gray-400 tracking-wide">
-          Copyright © 2026 Guru Online
+          Copyright © 2026 Senyum.or.id
         </p>
       </div>
     </footer>

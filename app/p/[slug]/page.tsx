@@ -3,30 +3,29 @@ import Header from '../../../components/Header';
 import Footer from '../../../components/Footer';
 import { getPageByPath } from '../../../lib/blogger';
 import { notFound } from 'next/navigation';
+import type { Metadata } from 'next';
+import { publicMetadata, staticPath, summaryText } from '../../../lib/seo';
 
 interface PageProps {
   params: Promise<{ slug: string }>;
 }
 
+async function getStaticPage(slug: string) {
+  const plainSlug = slug.replace(/\.html$/i, '');
+  const pageData = await getPageByPath(`/p/${plainSlug}`) ?? await getPageByPath(`/p/${plainSlug}.html`);
+  if (!pageData) notFound();
+  return pageData;
+}
+
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { slug } = await params;
+  const page = await getStaticPage(slug);
+  return publicMetadata(page.title, summaryText(page.content) || `${page.title} | Senyum.or.id`, staticPath(slug));
+}
+
 export default async function StaticPage({ params }: PageProps) {
   const { slug } = await params;
-  
-  // Rekonstruksi path sesuai format penyimpanan Blogger (/p/nama-halaman.html atau /p/nama-halaman)
-  // Kita coba cari yang cocok dengan URL aslinya
-  const currentPath = `/p/${slug}`;
-  
-  // Cari data dari fungsi API yang baru kita buat
-  let pageData = await getPageByPath(currentPath);
-
-  // Jika tidak ketemu, coba cari dengan ekstensi .html
-  if (!pageData) {
-    pageData = await getPageByPath(`/p/${slug}.html`);
-  }
-
-  // Jika benar-benar tidak ada di Blogger, lemparkan ke halaman 404
-  if (!pageData) {
-    notFound();
-  }
+  const pageData = await getStaticPage(slug);
 
   return (
     <div className="min-h-screen bg-gray-50 font-sans text-[#373d45]">
