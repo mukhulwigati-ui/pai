@@ -5,7 +5,7 @@ export const SITE_NAME = 'Senyum.or.id';
 export const SITE_TITLE = 'Senyum.or.id - Senyum Guru, Pendidikan Maju';
 
 export const CATEGORY_LABELS = [
-  'Berita', 'Artikel', 'Opini', 'Video', 'Viral', 'Kurikulum',
+  'Berita', 'Artikel', 'Opini', 'Video', 'Viral', 'Kurikulum', 'Teknologi',
   'Tips dan Trik', 'Kisah', 'Download', 'Lainnya',
 ] as const;
 
@@ -13,6 +13,11 @@ export function pageNumber(value: string | string[] | undefined): number {
   if (typeof value !== 'string' || !/^[1-9]\d*$/.test(value)) return 1;
   const number = Number(value);
   return Number.isSafeInteger(number) ? number : 1;
+}
+
+// Cloudflare may deliver encoded dynamic segments; Next may already decode them.
+export function decodeCategoryLabel(slug: string): string {
+  try { return decodeURIComponent(slug); } catch { return slug; }
 }
 
 export function categoryPath(label: string, page = 1) {
