@@ -16,6 +16,7 @@ export default function CategoryBlocks({ posts = [] }: { posts: any[] }) {
         const postsPerKanal = posts.filter(post => post.labels?.includes(kanal.label));
         const headline = postsPerKanal[0];
         const list = postsPerKanal.slice(1, 5);
+        if (!headline) return null; // Never render empty previews or unused navigation.
 
         return (
           <div key={index} className="flex flex-col justify-between w-full">

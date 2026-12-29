@@ -1,5 +1,5 @@
 import { permanentRedirect } from 'next/navigation';
-import { categoryPath, pageNumber } from '../../../../lib/seo';
+import { categoryPath, decodeCategoryLabel, pageNumber } from '../../../../lib/seo';
 
 interface CategoryProps {
   params: Promise<{ label: string }>;
@@ -10,5 +10,5 @@ export default async function LegacyCategory({ params, searchParams }: CategoryP
   const { label } = await params;
   const page = pageNumber((await searchParams).page);
   // Preserve legacy Blogger tag links and use one canonical category route.
-  permanentRedirect(categoryPath(label, page));
+  permanentRedirect(categoryPath(decodeCategoryLabel(label), page));
 }

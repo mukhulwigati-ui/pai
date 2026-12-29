@@ -4,9 +4,10 @@ import Header from '../../../components/Header';
 import Footer from '../../../components/Footer';
 import Sidebar from '../../../components/Sidebar';
 import { getPosts } from '../../../lib/blogger';
+import { getCategoryPosts } from '../../../lib/blogger-categories';
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import { categoryPath, pageNumber, publicMetadata } from '../../../lib/seo';
+import { categoryPath, decodeCategoryLabel, pageNumber, publicMetadata } from '../../../lib/seo';
 
 interface CategoryProps {
   params: Promise<{ slug: string }>; // Sesuai dengan folder [slug]
@@ -16,14 +17,14 @@ interface CategoryProps {
 export async function generateMetadata({ params, searchParams }: CategoryProps): Promise<Metadata> {
   const { slug } = await params;
   const page = pageNumber((await searchParams).page);
-  const posts = await getPosts();
-  const matching = posts.filter(post => post.labels.includes(slug));
-  const index = posts.length > 0 && matching.length > (page - 1) * 10;
-  const title = `${slug}${page > 1 ? ` - Halaman ${page}` : ''}`;
+  const label = decodeCategoryLabel(slug);
+  const { posts } = await getCategoryPosts(label, page);
+  const index = posts.length > 0;
+  const title = `${label}${page > 1 ? ` - Halaman ${page}` : ''}`;
   return publicMetadata(
     title,
-    `Baca berita, artikel, dan referensi pendidikan tentang ${slug} di Senyum.or.id.`,
-    categoryPath(slug, page),
+    `Baca berita, artikel, dan referensi pendidikan tentang ${label} di Senyum.or.id.`,
+    categoryPath(label, page),
     index,
   );
 }
@@ -32,22 +33,12 @@ export default async function CategoryPage({ params, searchParams }: CategoryPro
   const { slug } = await params; // Mengambil dari [slug]
   const resolvedSearchParams = await searchParams;
   
-  // Konfigurasi Pagination
   const page = pageNumber(resolvedSearchParams['page']);
-  const pageSize = 10;
-  
-  // Ambil data
-  const allPosts = await getPosts();
-  const decodedLabel = slug;
-  
-  // Filter berdasarkan label
-  const filteredPosts = allPosts.filter((post: any) => 
-    post.labels?.includes(decodedLabel)
-  );
-
-  // Hitung data untuk halaman saat ini
-  const totalPages = Math.ceil(filteredPosts.length / pageSize);
-  const paginatedPosts = filteredPosts.slice((page - 1) * pageSize, page * pageSize);
+  const decodedLabel = decodeCategoryLabel(slug);
+  const [{ posts: paginatedPosts, totalPages }, allPosts] = await Promise.all([
+    getCategoryPosts(decodedLabel, page),
+    getPosts(), // bounded recent entries for the sidebar, never used for category eligibility
+  ]);
 
   return (
     <div className="min-h-screen bg-gray-50 font-sans text-[#373d45]">
@@ -64,7 +55,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPro
 
           <div className="grid grid-cols-1 gap-8">
             {paginatedPosts.length > 0 ? (
-              paginatedPosts.map((post: any) => (
+              paginatedPosts.map((post) => (
                 <Link href={new URL(post.url).pathname} key={post.id} className="group block flex gap-4 items-start">
                   <div className="w-1/3 aspect-video bg-gray-200 rounded-xl overflow-hidden shadow-xs flex-shrink-0">
                     <img 
@@ -78,13 +69,18 @@ export default async function CategoryPage({ params, searchParams }: CategoryPro
                       {post.title}
                     </h2>
                     <p className="text-xs text-gray-400 mt-2">
-                      {new Date(post.published).toLocaleDateString('id-ID')}
+                      {post.published ? new Date(post.published).toLocaleDateString('id-ID') : ''}
                     </p>
                   </div>
                 </Link>
               ))
             ) : (
-              <p className="text-center py-10 text-gray-500">Tidak ada berita untuk kategori ini.</p>
+              <div className="text-center py-10 text-gray-500">
+                <p>Belum ada artikel untuk halaman kategori ini.</p>
+                <Link href={page > 1 && totalPages > 0 ? categoryPath(decodedLabel) : '/'} className="mt-3 inline-block font-semibold text-orange-700 hover:underline">
+                  {page > 1 && totalPages > 0 ? 'Kembali ke awal kategori' : 'Lihat artikel terbaru'}
+                </Link>
+              </div>
             )}
           </div>
 
@@ -94,7 +90,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPro
               {Array.from({ length: totalPages }).map((_, i) => (
                 <Link 
                   key={i}
-                  href={categoryPath(slug, i + 1)}
+                  href={categoryPath(decodedLabel, i + 1)}
                   className={`px-4 py-2 rounded-lg font-bold ${
                     page === i + 1 
                       ? 'bg-orange-600 text-white' 

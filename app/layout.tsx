@@ -28,7 +28,8 @@ const SITE_URL = "https://www.senyum.or.id";
 const SITE_TAGLINE = "Senyum Guru, Pendidikan Maju";
 const SITE_TITLE = `Senyum.or.id - ${SITE_TAGLINE}`;
 
-const ADSENSE_CLIENT = "ca-pub-5105838591382292";
+// Ownership verification only: ads stay disabled until AdSense approval.
+const ADSENSE_CLIENT = "ca-pub-3697384512477626";
 
 const SITE_DESCRIPTION =
   "Senyum.or.id adalah media pendidikan Indonesia yang menyajikan informasi guru, berita pendidikan, perangkat ajar, materi pembelajaran, kurikulum, inspirasi mengajar, serta berbagai referensi untuk mendukung kemajuan pendidikan Indonesia.";
@@ -186,13 +187,6 @@ export default function RootLayout({
       suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <head>
-        <script
-          async
-          src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_CLIENT}`}
-          crossOrigin="anonymous"
-        />
-      </head>
 
       <body className="flex min-h-screen flex-col bg-gray-50 text-[#373d45]">
         {children}
