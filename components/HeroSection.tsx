@@ -1,11 +1,10 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import Link from 'next/link';
-import { supabase } from '@/lib/supabase';
+import type { RankedPost } from '@/lib/blogger-archive';
 
-export default function HeroSection({ posts = [] }: { posts: any[] }) {
-  const [beritaTerpopuler, setBeritaTerpopuler] = useState<any[]>([]);
+export default function HeroSection({ posts = [], ranked = [] }: { posts: any[]; ranked?: RankedPost[] }) {
   const headline = posts[0];
   const subHeadlines = posts.slice(1, 4);
 
@@ -37,40 +36,7 @@ export default function HeroSection({ posts = [] }: { posts: any[] }) {
     }
   };
 
-  // AMBIL DATA TERPOPULER DARI SUPABASE REAL-TIME (LIMIT 10 UNTUK SCROLLING BOX)
-  useEffect(() => {
-    const fetchPopularHero = async () => {
-      try {
-        const { data: viewsData, error } = await supabase
-          .from('artikel_views')
-          .select('slug, views')
-          .order('views', { ascending: false })
-          .limit(10);
-
-        if (!error && viewsData && viewsData.length > 0) {
-          const matchedPopular = viewsData
-            .map((viewItem) => {
-              return posts.find((post: any) => {
-                if (!post?.url) return false;
-                return getSafePath(post.url) === viewItem.slug;
-              });
-            })
-            .filter(Boolean);
-
-          setBeritaTerpopuler(matchedPopular);
-        }
-      } catch (err) {
-        console.error("Gagal memuat statistik terpopuler pada Hero Section:", err);
-      }
-    };
-
-    if (posts.length > 0) {
-      fetchPopularHero();
-    }
-  }, [posts]);
-
-  // Fallback Pengaman: Mengambil 10 data urutan default slice apabila Supabase kosong
-  const finalTerpopuler = beritaTerpopuler.length > 0 ? beritaTerpopuler : posts.slice(4, 14);
+  const finalTerpopuler = ranked.length ? ranked.slice(0, 10) : posts.slice(4, 14);
 
   if (!headline) return null;
 
@@ -118,7 +84,7 @@ export default function HeroSection({ posts = [] }: { posts: any[] }) {
       <div className="flex flex-col lg:pl-2 w-full">
         <div className="flex items-center space-x-2 border-b border-gray-200/70 pb-3 mb-2">
           <span className="w-1.5 h-5 bg-orange-600 rounded-full"></span>
-          <h3 className="text-lg font-black text-gray-950 tracking-tight">Terpopuler</h3>
+          <h3 className="text-lg font-black text-gray-950 tracking-tight">{ranked.length ? 'Terpopuler' : 'Artikel Lainnya'}</h3>
         </div>
 
         {/* Kontainer Box Utama dengan Pembatas Tinggi & Fitur Scroll Semat */}

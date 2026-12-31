@@ -7,11 +7,10 @@ import { categoryPath, decodeCategoryLabel } from '../lib/seo';
 import { supabase } from '@/lib/supabase';
 import { User } from '@supabase/supabase-js';
 
-export default function HeaderClient({ categories }: { categories: string[] }) {
+export default function HeaderClient({ categories, trending }: { categories: string[]; trending: { path: string; title: string }[] }) {
   const [isSticky, setIsSticky] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [user, setUser] = useState<User | null>(null);
-  const [trendingPosts, setTrendingPosts] = useState<any[]>([]);
   const router = useRouter();
   const pathname = usePathname() || '/';
   const activeCategory = pathname.startsWith('/category/') ? decodeCategoryLabel(pathname.slice('/category/'.length)) : null;
@@ -30,50 +29,6 @@ export default function HeaderClient({ categories }: { categories: string[] }) {
     });
 
     return () => subscription.unsubscribe();
-  }, []);
-
-  // 2. DATA TRENDING INTERNAL: Mengambil 5-6 artikel teratas & dipangkas otomatis menjadi 2 kata saja
-  useEffect(() => {
-    const fetchTrendingData = async () => {
-      try {
-        const { data, error } = await supabase
-          .from('artikel_views')
-          .select('slug, views')
-          .order('views', { ascending: false })
-          .limit(6);
-
-        if (!error && data && data.length > 0) {
-          const formattedTrending = data.map((item) => {
-            // Pecah segmen path untuk mengambil nama file di ujung paling akhir (membuang /2026/05/)
-            const segments = item.slug.split('/');
-            let rawTitle = segments[segments.length - 1] || '';
-
-            // Hapus ekstensi .html di akhir string secara aman (case-insensitive)
-            rawTitle = rawTitle.replace(/\.html$/i, '');
-
-            // Ubah tanda hubung (-), underscore (_), atau spasi URL (%20) menjadi spasi biasa
-            const cleanTitle = rawTitle
-              .replace(/[-_]/g, ' ')
-              .replace(/%20/g, ' ')
-              .replace(/\b\w/g, (char: string) => char.toUpperCase());
-
-            // FITUR PEMOTONG JUDUL: Hanya mengambil maksimal 2 kata pertama agar tampilan minimalis
-            const words = cleanTitle.split(' ');
-            const shortTitle = words.slice(0, 2).join(' ');
-
-            return {
-              title: shortTitle, // Menyimpan judul pendek hasil pangkasan
-              path: item.slug    // Tetap menyimpan path utuh asli untuk rute navigasi klik
-            };
-          });
-          setTrendingPosts(formattedTrending);
-        }
-      } catch (err) {
-        console.error("Gagal memuat data trending internal:", err);
-      }
-    };
-
-    fetchTrendingData();
   }, []);
 
   // 3. Efek Scroll Menu Sticky
@@ -110,7 +65,7 @@ export default function HeaderClient({ categories }: { categories: string[] }) {
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     if (searchQuery.trim()) {
-      router.push(`/search?q=${encodeURIComponent(searchQuery)}`);
+      router.push(`/search?q=${encodeURIComponent(searchQuery.trim())}`);
     }
   };
 
@@ -203,40 +158,25 @@ export default function HeaderClient({ categories }: { categories: string[] }) {
       </div>
 
       {/* ================= BARIS 3: TRENDING SECTION ================= */}
-      <div className="w-full max-w-[1000px] mx-auto px-4 mt-4">
+      {(trending.length > 0 || categories.length > 0) && <div className="w-full max-w-[1000px] mx-auto px-4 mt-4">
         <div className="border border-orange-100 bg-orange-50/20 rounded-xl p-2 md:p-2.5 flex items-center space-x-3 overflow-x-auto scrollbar-none">
           <div className="flex items-center space-x-1 text-orange-600 font-bold text-xs md:text-sm flex-shrink-0 select-none">
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-3.5 h-3.5 md:w-4 md:h-4">
               <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 18 9 11.25l4.306 4.306a11.95 11.95 0 0 0 5.814-5.518l2.74-8.74m0 0-5.923 1.017M21.75 3.25l-1.017 5.923" />
             </svg>
-            <span>Trending</span>
+            <span>{trending.length > 0 ? 'Trending' : 'Jelajahi'}</span>
           </div>
 
           <div className="flex items-center space-x-2 text-[11px] md:text-xs font-bold text-gray-800 whitespace-nowrap">
-            {trendingPosts.length === 0 ? (
-              /* Fallback Default jika statistik Supabase views kosong */
-              <>
-                <Link href="/search?q=Kurikulum%20Merdeka" className="bg-orange-100/40 hover:bg-orange-100/70 px-3 md:px-4 py-1.5 rounded-full transition">Kurikulum Merdeka</Link>
-                <Link href="/search?q=Perangkat%20Ajar" className="bg-orange-100/40 hover:bg-orange-100/70 px-3 md:px-4 py-1.5 rounded-full transition">Perangkat Ajar</Link>
-                <Link href="/search?q=Materi%20Belajar" className="bg-orange-100/40 hover:bg-orange-100/70 px-3 md:px-4 py-1.5 rounded-full transition">Materi Belajar</Link>
-                <Link href="/search?q=Tips%20Guru" className="bg-orange-100/40 hover:bg-orange-100/70 px-3 md:px-4 py-1.5 rounded-full transition">Tips Guru</Link>
-                <Link href="/search?q=Strategi%20Mengajar" className="bg-orange-100/40 hover:bg-orange-100/70 px-3 md:px-4 py-1.5 rounded-full transition">Strategi Mengajar</Link>
-              </>
-            ) : (
-              /* Render data asli real-time dari hit-klik guruonline.web.id */
-              trendingPosts.slice(0, 5).map((post, idx) => (
-                <Link 
-                  key={idx} 
-                  href={post.path} 
-                  className="bg-orange-100/40 hover:bg-orange-100/70 px-3 md:px-4 py-1.5 rounded-full transition"
-                >
-                  {post.title}
-                </Link>
-              ))
-            )}
+            {(trending.length > 0 ? trending : categories.map(label => ({ path: categoryPath(label), title: label }))).map(item => (
+              <Link key={item.path} href={item.path} title={item.title}
+                className="bg-orange-100/40 hover:bg-orange-100/70 px-3 md:px-4 py-1.5 rounded-full transition max-w-[220px] truncate">
+                {item.title}
+              </Link>
+            ))}
           </div>
         </div>
-      </div>
+      </div>}
     </>
   );
 }
