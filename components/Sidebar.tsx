@@ -1,52 +1,21 @@
 import React from 'react';
 import Link from 'next/link';
-import { supabase } from '@/lib/supabase';
+import { getRankedArticles } from '@/lib/article-rankings';
+import { getPopulatedCategories } from '@/lib/blogger-categories';
+import { categoryPath } from '@/lib/seo';
 
 interface SidebarProps {
   posts: any[];
 }
 
 export default async function Sidebar({ posts = [] }: SidebarProps) {
-  let populerPosts: any[] = [];
-
-  // Fungsi pembantu untuk ekstraksi pathname URL secara aman
+  const [ranked, categories] = await Promise.all([
+    getRankedArticles(), getPopulatedCategories().catch(() => []),
+  ]);
+  const populerPosts = ranked.length ? ranked.slice(0, 10) : posts.slice(0, 10);
   const getSafePath = (urlStr: string) => {
-    try {
-      return urlStr ? new URL(urlStr).pathname : '#';
-    } catch (e) {
-      return '#';
-    }
+    try { return new URL(urlStr).pathname; } catch { return '#'; }
   };
-
-  try {
-    // 1. Ambil 10 artikel dengan akumulasi views tertinggi dari database Supabase
-    const { data: viewsData, error } = await supabase
-      .from('artikel_views')
-      .select('slug, views')
-      .order('views', { ascending: false })
-      .limit(10);
-
-    if (!error && viewsData && viewsData.length > 0) {
-      // 2. Cocokkan slug path lengkap dari Supabase dengan data post utuh milik Blogger
-      populerPosts = viewsData
-        .map((viewItem) => {
-          return posts.find((post: any) => {
-            if (!post?.url) return false;
-            // Samakan pembanding menggunakan format pathname lengkap (Contoh: /2026/05/nama-file.html)
-            const currentPostPath = getSafePath(post.url);
-            return currentPostPath === viewItem.slug;
-          });
-        })
-        .filter(Boolean); // Bersihkan elemen undefined jika ada artikel yang tidak sinkron
-    }
-  } catch (err) {
-    console.error("Gagal memuat statistik riwayat populer dari Supabase:", err);
-  }
-
-  // Fallback pengaman: Jika data Supabase masih kosong/gagal, gunakan slice bawaan Blogger
-  if (populerPosts.length === 0) {
-    populerPosts = posts.slice(0, 10);
-  }
 
   // Berita terkini murni mengambil 5 artikel paling baru tanpa manipulasi urutan
   const terkiniPosts = posts.slice(0, 5);
@@ -54,24 +23,24 @@ export default async function Sidebar({ posts = [] }: SidebarProps) {
   return (
     <aside className="lg:col-span-1 space-y-10">
       
-      {/* 1. TOPIK POPULER (TAGS) */}
-      <div>
+      {/* 1. JELAJAHI KATEGORI (TAGS) */}
+      {categories.length > 0 && <div>
         <h3 className="font-bold text-lg border-b-2 border-gray-300 pb-2 mb-4 uppercase tracking-wider text-[#373d45]">
-          TOPIK POPULER
+          JELAJAHI KATEGORI
         </h3>
         <div className="space-y-1">
-          {["KURIKULUM MERDEKA", "PERANGKAT AJAR", "STRATEGI MENGAJAR", "TIPS GURU", "MATERI BELAJAR"].map(tag => (
-            <p key={tag} className="font-bold text-sm py-3 border-b border-gray-200/60 cursor-pointer hover:text-orange-600 transition flex items-center text-gray-700">
-              <span className="text-orange-600 mr-2">#</span> {tag}
-            </p>
+          {categories.map(label => (
+            <Link key={label} href={categoryPath(label)} className="font-bold text-sm py-3 border-b border-gray-200/60 hover:text-orange-600 transition flex items-center text-gray-700">
+              <span className="text-orange-600 mr-2">#</span> {label.toLocaleUpperCase('id-ID')}
+            </Link>
           ))}
         </div>
-      </div>
+      </div>}
 
       {/* 2. WIDGET POPULER REAL-TIME */}
       <div>
         <div className="flex justify-between items-center border-b border-gray-300 pb-2 mb-4">
-          <h3 className="font-bold text-lg uppercase tracking-wider text-[#373d45]">POPULER</h3>
+          <h3 className="font-bold text-lg uppercase tracking-wider text-[#373d45]">{ranked.length ? 'POPULER' : 'ARTIKEL TERBARU'}</h3>
         </div>
         
         {/* Desain Banner Utama Peringkat 1 Populer */}

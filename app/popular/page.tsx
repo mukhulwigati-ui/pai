@@ -2,8 +2,8 @@ import React from 'react';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import Sidebar from '@/components/Sidebar';
-import { getPosts } from '@/lib/blogger';
-import { supabase } from '@/lib/supabase';
+import { getArchive } from '@/lib/blogger-archive';
+import { getRankedArticles } from '@/lib/article-rankings';
 import Link from 'next/link';
 import { pageNumber, publicMetadata } from '@/lib/seo';
 
@@ -30,65 +30,15 @@ export default async function PopularPage({ searchParams }: PopularPageProps) {
   const currentPage = pageNumber(page);
   const itemsPerPage = 10; // Batasan muatan data: 10 artikel per halaman
 
-  // 2. Ambil semua data artikel dari Blogger API
-  const allPosts = await getPosts();
-  let popularList: any[] = [];
-  let totalItems = 0;
-
-  const getSafePath = (urlStr: string) => {
-    try {
-      return urlStr ? new URL(urlStr).pathname : '';
-    } catch (e) {
-      return '';
-    }
-  };
-
-  try {
-    // 3. Hitung total seluruh baris data di tabel Supabase untuk menentukan jumlah halaman maks
-    const { count } = await supabase
-      .from('artikel_views')
-      .select('*', { count: 'exact', head: true });
-    
-    totalItems = count || allPosts.length;
-
-    // 4. Ambil data dari Supabase dengan teknik OFFSET (Range) sesuai halaman aktif
-    const fromRange = (currentPage - 1) * itemsPerPage;
-    const toRange = fromRange + itemsPerPage - 1;
-
-    const { data: viewsData, error } = await supabase
-      .from('artikel_views')
-      .select('slug, views')
-      .order('views', { ascending: false })
-      .range(fromRange, toRange); // Mengambil data secara bertahap (Pagination Database)
-
-    if (!error && viewsData && viewsData.length > 0) {
-      popularList = viewsData
-        .map((viewItem) => {
-          const matchedPost = allPosts.find((post: any) => {
-            if (!post?.url) return false;
-            return getSafePath(post.url) === viewItem.slug;
-          });
-
-          if (matchedPost) {
-            return {
-              ...matchedPost,
-              totalViews: viewItem.views,
-            };
-          }
-          return null;
-        })
-        .filter(Boolean);
-    }
-  } catch (err) {
-    console.error("Gagal memuat database halaman populer dengan pagination:", err);
-  }
-
-  // Fallback jika data Supabase kosong
-  if (popularList.length === 0 && currentPage === 1) {
-    popularList = allPosts.slice(0, itemsPerPage);
-    totalItems = allPosts.length;
-  }
-
+  const [ranked, archive] = await Promise.all([
+    getRankedArticles(),
+    getArchive().catch(() => null),
+  ]);
+  const allPosts = archive?.posts || [];
+  // Never call an unmeasured recent list "popular"; show a clearly labelled fallback.
+  const list = ranked.length ? ranked : allPosts;
+  const totalItems = list.length;
+  const popularList = list.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
   // Kalkulasi total halaman matematika dasar
   const totalPages = Math.ceil(totalItems / itemsPerPage);
   const hasNextPage = currentPage < totalPages;
@@ -103,7 +53,7 @@ export default async function PopularPage({ searchParams }: PopularPageProps) {
         <div className="flex items-center space-x-3 border-b-2 border-gray-200 pb-4 mb-8">
           <span className="w-2 h-7 bg-orange-600 rounded-full"></span>
           <h1 className="text-2xl md:text-3xl font-black text-gray-950 tracking-tight uppercase">
-            Trending & Terpopuler
+            {ranked.length ? "Trending & Terpopuler" : "Artikel Terbaru"}
           </h1>
         </div>
 
@@ -117,7 +67,7 @@ export default async function PopularPage({ searchParams }: PopularPageProps) {
                 popularList.map((post: any, index: number) => {
                   // Hitung nomor peringkat asli kumulatif antar halaman
                   const globalIndex = (currentPage - 1) * itemsPerPage + index + 1;
-                  const postPath = getSafePath(post.url);
+                  const postPath = post.path;
                   
                   return (
                     <div 
@@ -157,7 +107,7 @@ export default async function PopularPage({ searchParams }: PopularPageProps) {
                               <path strokeLinecap="round" strokeLinejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z" />
                               <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
                             </svg>
-                            {post.totalViews || 0} dibaca
+                            {typeof post.totalViews === 'number' ? `${post.totalViews} dibaca` : 'Statistik belum tersedia'}
                           </span>
                           <span>
                             {new Date(post.published).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}

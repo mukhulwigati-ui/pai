@@ -9,6 +9,7 @@ import VideoSection from '../components/VideoSection';
 import BeritaPilihan from '../components/BeritaPilihan';
 import CategoryBlocks from '../components/CategoryBlocks';
 import { getPosts } from '../lib/blogger';
+import { getRankedArticles } from '../lib/article-rankings';
 
 // ============================================================================
 // SITE CONFIG
@@ -48,7 +49,7 @@ export const metadata: Metadata = {
 
 export default async function Home() {
   // Ambil data langsung dari Blogger API melalui Server Component
-  const allPosts = await getPosts();
+  const [allPosts, ranked] = await Promise.all([getPosts(), getRankedArticles()]);
 
   // Proteksi jika Blogger API gagal / mengembalikan data bukan array
   const safePosts = Array.isArray(allPosts) ? allPosts : [];
@@ -286,7 +287,7 @@ export default async function Home() {
             {/* HERO / HEADLINE */}
             {/* ======================================================== */}
 
-            <HeroSection posts={safePosts} />
+            <HeroSection posts={safePosts} ranked={ranked.slice(0, 10)} />
 
             {/* ======================================================== */}
             {/* BERITA TERBARU */}

@@ -1,7 +1,8 @@
 import React, { Suspense } from 'react';
 import Header from '../../components/Header';
 import Footer from '../../components/Footer';
-import { getPosts } from '../../lib/blogger';
+import { getArchive, searchArchive } from '../../lib/blogger-archive';
+import { pageNumber } from '../../lib/seo';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 
@@ -10,30 +11,24 @@ export const metadata: Metadata = {
   robots: { index: false, follow: true, googleBot: { index: false, follow: true } },
 };
 
-// Fungsi pembantu untuk mengekstrak pathname secara aman
-const getSafePath = (urlStr: string) => {
-  try {
-    return urlStr ? new URL(urlStr).pathname : '';
-  } catch (e) {
-    return '';
-  }
-};
+const PAGE_SIZE = 10;
 
-// Komponen untuk menampilkan hasil pencarian bergaya Google x Liputan6
-async function SearchResults({ query }: { query: string }) {
-  const allPosts = await getPosts();
-  
-  // Filter postingan berdasarkan judul (case-insensitive)
-  const results = allPosts.filter((post: any) =>
-    post.title.toLowerCase().includes(query.toLowerCase())
-  );
+// Match titles first, then labels and published summaries across the archive.
+async function SearchResults({ query, page }: { query: string; page: number }) {
+  let archive;
+  try { archive = await getArchive(); }
+  catch { return <p role="status" className="text-sm py-10 text-gray-600">Arsip sementara tidak dapat dimuat. Silakan coba lagi nanti.</p>; }
+  const matches = searchArchive(archive.posts, query);
+  const totalPages = Math.ceil(matches.length / PAGE_SIZE);
+  const results = matches.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const href = (n: number) => `/search?q=${encodeURIComponent(query)}${n > 1 ? `&page=${n}` : ''}`;
 
   return (
     <div className="max-w-[652px] space-y-6 font-sans">
-      <p className="text-sm text-[#70757a]">{results.length} hasil ditemukan.</p>
+      <p className="text-sm text-[#70757a]">{matches.length} hasil ditemukan.</p>
       {results.length > 0 ? (
         results.map((post: any) => {
-          const postPath = getSafePath(post.url);
+          const postPath = post.path;
           const formattedDate = new Date(post.published).toLocaleDateString('id-ID', {
             day: 'numeric',
             month: 'short',
@@ -75,8 +70,16 @@ async function SearchResults({ query }: { query: string }) {
         })
       ) : (
         <p className="text-left py-10 text-[15px] text-[#555555]">
-          Tidak ada hasil ditemukan untuk kata kunci: <span className="font-bold">"{query}"</span>
+          {matches.length ? 'Tidak ada hasil di halaman ini.' : <>Tidak ada hasil ditemukan untuk kata kunci: <span className="font-bold">"{query}"</span></>}
         </p>
+      )}
+      {archive.truncated && <p className="text-xs text-gray-500">Pencarian mencakup 1.000 artikel terbaru.</p>}
+      {totalPages > 1 && (
+        <nav aria-label="Halaman hasil pencarian" className="flex flex-wrap items-center gap-4 text-sm">
+          {page > 1 && <Link href={href(page - 1)} className="text-blue-800 underline">← Sebelumnya</Link>}
+          <span>Halaman {page} dari {totalPages}</span>
+          {page < totalPages && <Link href={href(page + 1)} className="text-blue-800 underline">Selanjutnya →</Link>}
+        </nav>
       )}
     </div>
   );
@@ -85,10 +88,11 @@ async function SearchResults({ query }: { query: string }) {
 export default async function SearchPage({ 
   searchParams 
 }: { 
-  searchParams: Promise<{ [key: string]: string | undefined }>; 
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const resolvedParams = await searchParams;
-  const query = resolvedParams.q || '';
+  const query = typeof resolvedParams.q === 'string' ? resolvedParams.q.trim().slice(0, 200) : '';
+  const page = pageNumber(resolvedParams.page);
 
   return (
     <div className="min-h-screen bg-white font-sans text-[#373d45]">
@@ -104,7 +108,7 @@ export default async function SearchPage({
 
         {/* Suspense digunakan untuk menangani loading saat data diambil */}
         <Suspense fallback={<p className="text-left text-sm py-10 text-[#70757a]">Mencari berita...</p>}>
-          <SearchResults query={query} />
+          <SearchResults query={query} page={page} />
         </Suspense>
       </main>
 
