@@ -70,27 +70,70 @@ function normalize(entry: FeedEntry): ArchivePost | null {
   };
 }
 
-export async function loadArchive(blogId = process.env.BLOGGER_BLOG_ID || process.env.BLOG_ID || PUBLIC_BLOG_ID, fetcher: typeof fetch = fetch): Promise<Archive> {
+type ArchivePage = { posts: ArchivePost[]; total: number };
+
+function publicBlogId() {
+  return process.env.BLOGGER_BLOG_ID || process.env.BLOG_ID || PUBLIC_BLOG_ID;
+}
+
+async function loadArchivePage(blogId: string, start: number, fetcher: typeof fetch): Promise<ArchivePage> {
+  const url = new URL(`https://www.blogger.com/feeds/${encodeURIComponent(blogId)}/posts/summary`);
+  url.searchParams.set('alt', 'json');
+  url.searchParams.set('max-results', String(PAGE_SIZE));
+  url.searchParams.set('start-index', String(start));
+  const response = await fetcher(url, { cache: 'no-store', signal: AbortSignal.timeout(6000) });
+  if (!response.ok) throw new Error(`Arsip Blogger tidak tersedia (HTTP ${response.status}).`);
+  const { feed } = await response.json() as { feed?: Feed };
+  if (!feed) throw new Error('Respons arsip Blogger tidak valid.');
+  const total = Number(feed['openSearch$totalResults']?.$t);
+  if (!Number.isSafeInteger(total) || total < 0) throw new Error('Jumlah artikel Blogger tidak valid.');
+  const entries = feed.entry || [];
+  if (entries.length < Math.min(PAGE_SIZE, Math.max(total - start + 1, 0))) {
+    throw new Error('Arsip Blogger belum lengkap.');
+  }
+  return { posts: entries.flatMap(entry => {
+    const post = normalize(entry);
+    return post ? [post] : [];
+  }), total };
+}
+
+// The homepage needs at most 50 cards, never the entire archive or article HTML.
+// Share the first public summary page with search/rankings when both are needed.
+// Resolve in-flight requests only within a render (React cache), while completed
+// success results may be read by a later Worker request for at most two minutes.
+let firstPageCache: { expires: number; blogId: string; page: ArchivePage } | undefined;
+const getFirstPage = cache(async (): Promise<ArchivePage> => {
+  const blogId = publicBlogId();
+  if (firstPageCache?.blogId === blogId && Date.now() < firstPageCache.expires) return firstPageCache.page;
+  const page = await loadArchivePage(blogId, 1, fetch);
+  firstPageCache = { page, blogId, expires: Date.now() + CACHE_MS };
+  return page;
+});
+
+export async function loadRecentEditorialCards(blogId: string, fetcher: typeof fetch = fetch): Promise<ArchivePost[]> {
+  const result = await loadArchivePage(blogId, 1, fetcher);
+  return recentCards(result);
+}
+
+function recentCards(page: ArchivePage): ArchivePost[] {
+  if (page.posts.length < Math.min(page.total, PAGE_SIZE)) {
+    throw new Error('Ringkasan artikel Blogger belum lengkap.');
+  }
+  return page.posts.slice(0, 50);
+}
+
+export async function getRecentEditorialCards(): Promise<ArchivePost[]> {
+  return recentCards(await getFirstPage());
+}
+
+export async function loadArchive(blogId = publicBlogId(), fetcher: typeof fetch = fetch, firstPage?: ArchivePage): Promise<Archive> {
   const byPath = new Map<string, ArchivePost>();
   let total = 0;
   for (let start = 1; start <= ARCHIVE_LIMIT; start += PAGE_SIZE) {
-    const url = new URL(`https://www.blogger.com/feeds/${encodeURIComponent(blogId)}/posts/summary`);
-    url.searchParams.set('alt', 'json');
-    url.searchParams.set('max-results', String(PAGE_SIZE));
-    url.searchParams.set('start-index', String(start));
-    const response = await fetcher(url, { cache: 'no-store', signal: AbortSignal.timeout(6000) });
-    if (!response.ok) throw new Error(`Arsip Blogger tidak tersedia (HTTP ${response.status}).`);
-    const { feed } = await response.json() as { feed?: Feed };
-    if (!feed) throw new Error('Respons arsip Blogger tidak valid.');
-    total = Number(feed['openSearch$totalResults']?.$t);
-    if (!Number.isSafeInteger(total) || total < 0) throw new Error('Jumlah artikel Blogger tidak valid.');
-    const entries = feed.entry || [];
-    if (entries.length < Math.min(PAGE_SIZE, Math.max(total - start + 1, 0))) {
-      throw new Error('Arsip Blogger belum lengkap.');
-    }
-    for (const entry of entries) {
-      const post = normalize(entry);
-      if (post && !byPath.has(post.path)) byPath.set(post.path, post);
+    const result = start === 1 && firstPage ? firstPage : await loadArchivePage(blogId, start, fetcher);
+    total = result.total;
+    for (const post of result.posts) {
+      if (!byPath.has(post.path)) byPath.set(post.path, post);
     }
     if (start + PAGE_SIZE - 1 >= total) break;
   }
@@ -102,7 +145,10 @@ export async function loadArchive(blogId = process.env.BLOGGER_BLOG_ID || proces
 let cached: { expires: number; result: Archive } | undefined;
 export const getArchive = cache(async (): Promise<Archive> => {
   if (cached && Date.now() < cached.expires) return cached.result;
-  const result = await loadArchive();
+  const first = await getFirstPage();
+  // If later pages are needed, start a fresh, consistent archive scan rather
+  // than combining a previously cached first page with shifted live offsets.
+  const result = await loadArchive(publicBlogId(), fetch, first.total <= PAGE_SIZE ? first : undefined);
   cached = { result, expires: Date.now() + CACHE_MS };
   return result;
 });

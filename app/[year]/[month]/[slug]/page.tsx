@@ -1,5 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
+import EditorialImage from '@/components/EditorialImage';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { safeJsonLd, summaryText, validDate } from '../../../../lib/seo';
@@ -739,6 +740,7 @@ export default async function BlogDetail({
                     item: any
                   ) => (
                     <Link
+                      prefetch={false}
                       href={safeGetPathname(
                         item.url
                       )}
@@ -749,7 +751,8 @@ export default async function BlogDetail({
                     >
                       <div className="mb-3 aspect-video w-full overflow-hidden rounded-xl border border-gray-100 bg-gray-200 shadow-md">
 
-                        <img
+                        <EditorialImage
+                          sizes="(min-width: 1024px) 200px, (min-width: 640px) 45vw, calc(100vw - 32px)"
                           src={
                             item
                               .images?.[0]

@@ -1,5 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
+import EditorialImage from './EditorialImage';
+import { editorialImageSizes } from '@/lib/editorial-images';
 
 // 1. Definisikan interface agar TypeScript mengenali 'posts'
 interface NewsGridProps {
@@ -17,7 +19,7 @@ export default function NewsGrid({ posts }: NewsGridProps) {
         {posts.map((post: any) => {
           const img = post.images && post.images.length > 0 
             ? post.images[0].url 
-            : "https://images.unsplash.com/photo-1508098682722-e99c43a406b2?w=500&auto=format&fit=crop&q=60";
+            : undefined;
           
           const date = new Date(post.published).toLocaleDateString('id-ID', { 
             day: 'numeric', month: 'short' 
@@ -27,9 +29,10 @@ export default function NewsGrid({ posts }: NewsGridProps) {
           const path = urlObj.pathname; 
 
           return (
-            <Link href={path} key={post.id} className="group cursor-pointer flex flex-col">
+            <Link prefetch={false} href={path} key={post.id} className="group cursor-pointer flex flex-col">
               <div className="w-full aspect-video bg-gray-200 rounded-xl overflow-hidden shadow-sm">
-                <img
+                <EditorialImage
+                  sizes={editorialImageSizes.grid}
                   src={img}
                   alt={post.title}
                   className="w-full h-full object-cover group-hover:scale-105 transition duration-350 ease-out"

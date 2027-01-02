@@ -27,7 +27,13 @@ export default function Footer() {
         {/* SISI 1: BRANDING LOGO */}
         <div className="w-full lg:w-auto flex justify-center lg:justify-start mb-2 lg:mb-0">
           <img 
-            src="/logo-senyum.png" 
+            src="/logo-senyum-small.webp"
+                srcSet="/logo-senyum-small.webp 240w, /logo-senyum-display.webp 480w"
+                sizes="191px"
+                width={480}
+                height={90}
+                decoding="async"
+                loading="lazy"
             alt="Logo Senyum" 
             className="h-9 w-auto object-contain"
           />
