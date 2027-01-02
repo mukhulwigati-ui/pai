@@ -5,6 +5,7 @@ import Sidebar from '@/components/Sidebar';
 import { getArchive } from '@/lib/blogger-archive';
 import { getRankedArticles } from '@/lib/article-rankings';
 import Link from 'next/link';
+import EditorialImage from '@/components/EditorialImage';
 import { pageNumber, publicMetadata } from '@/lib/seo';
 
 // Memaksa halaman selalu mengambil data segar secara real-time
@@ -79,8 +80,9 @@ export default async function PopularPage({ searchParams }: PopularPageProps) {
                       </div>
 
                       <div className="w-full md:w-48 aspect-video bg-gray-100 rounded-xl overflow-hidden flex-shrink-0 border border-gray-100">
-                        <img 
-                          src={post.images?.[0]?.url || 'https://images.unsplash.com/photo-1508098682722-e99c43a406b2?w=400'} 
+                        <EditorialImage
+                          sizes="(min-width: 768px) 192px, calc(100vw - 64px)"
+                          src={post.images?.[0]?.url}
                           alt={post.title} 
                           className="w-full h-full object-cover group-hover:scale-103 transition duration-300"
                         />
@@ -91,7 +93,7 @@ export default async function PopularPage({ searchParams }: PopularPageProps) {
                           <span className="text-[10px] bg-orange-50 text-orange-600 font-black px-2.5 py-1 rounded-md uppercase tracking-wider inline-block mb-1">
                             {post.labels?.[0] || 'EDUKASI'}
                           </span>
-                          <Link href={postPath}>
+                          <Link prefetch={false} href={postPath}>
                             <h2 className="text-base md:text-lg font-black text-gray-950 leading-snug group-hover:text-orange-600 transition cursor-pointer line-clamp-2">
                               {post.title}
                             </h2>

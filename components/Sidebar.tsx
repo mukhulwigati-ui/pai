@@ -1,5 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
+import EditorialImage from './EditorialImage';
+import { editorialImageSizes } from '@/lib/editorial-images';
 import { getRankedArticles } from '@/lib/article-rankings';
 import { getPopulatedCategories } from '@/lib/blogger-categories';
 import { categoryPath } from '@/lib/seo';
@@ -45,10 +47,11 @@ export default async function Sidebar({ posts = [] }: SidebarProps) {
         
         {/* Desain Banner Utama Peringkat 1 Populer */}
         {populerPosts[0] && (
-          <Link href={getSafePath(populerPosts[0].url)} className="mb-5 block group cursor-pointer">
+          <Link prefetch={false} href={getSafePath(populerPosts[0].url)} className="mb-5 block group cursor-pointer">
             <div className="w-full aspect-video bg-gray-100 rounded-xl mb-2.5 overflow-hidden shadow-xs border border-gray-200/50">
-              <img 
-                src={populerPosts[0].images?.[0]?.url || "https://images.unsplash.com/photo-1508098682722-e99c43a406b2?w=500&auto=format&fit=crop&q=60"} 
+              <EditorialImage
+                sizes={editorialImageSizes.sidebar}
+                src={populerPosts[0].images?.[0]?.url}
                 alt={populerPosts[0].title} 
                 className="w-full h-full object-cover group-hover:scale-103 transition duration-300 ease-out" 
               />
@@ -63,7 +66,7 @@ export default async function Sidebar({ posts = [] }: SidebarProps) {
         <div className="space-y-5 mt-4">
           {populerPosts.slice(1).map((post: any, index: number) => {
             return (
-              <Link href={getSafePath(post.url)} key={post.id || index} className="flex gap-4 items-start group cursor-pointer">
+              <Link prefetch={false} href={getSafePath(post.url)} key={post.id || index} className="flex gap-4 items-start group cursor-pointer">
                 <span className="text-4xl font-black text-gray-200 font-sans leading-none group-hover:text-orange-600 transition w-8 flex-shrink-0 text-center">
                   {index + 2}
                 </span>
@@ -90,13 +93,14 @@ export default async function Sidebar({ posts = [] }: SidebarProps) {
         <div className="space-y-4">
           {terkiniPosts.map((post: any, index: number) => {
             return (
-              <Link href={getSafePath(post.url)} key={post.id || index} className="block group cursor-pointer">
+              <Link prefetch={false} href={getSafePath(post.url)} key={post.id || index} className="block group cursor-pointer">
                 <div className="flex gap-3 items-start">
                   {index === 0 ? (
                     <div className="w-full">
                       <div className="w-full aspect-video bg-gray-100 rounded-xl mb-2 overflow-hidden shadow-xs border border-gray-200/50">
-                        <img 
-                          src={post.images?.[0]?.url || "https://images.unsplash.com/photo-1508098682722-e99c43a406b2?w=500&auto=format&fit=crop&q=60"} 
+                        <EditorialImage
+                          sizes={editorialImageSizes.sidebar}
+                          src={post.images?.[0]?.url}
                           alt={post.title} 
                           className="w-full h-full object-cover group-hover:scale-103 transition duration-300 ease-out" 
                         />
@@ -106,8 +110,8 @@ export default async function Sidebar({ posts = [] }: SidebarProps) {
                   ) : (
                     <>
                       <div className="w-16 h-12 bg-gray-100 rounded-lg overflow-hidden flex-shrink-0 border border-gray-200/50">
-                        <img 
-                          src={post.images?.[0]?.url || "https://images.unsplash.com/photo-1508098682722-e99c43a406b2?w=100&auto=format&fit=crop&q=60"} 
+                        <EditorialImage small sizes="64px"
+                          src={post.images?.[0]?.url}
                           alt={post.title} 
                           className="w-full h-full object-cover" 
                         />

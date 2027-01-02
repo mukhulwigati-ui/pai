@@ -55,3 +55,25 @@ test('invalid or incomplete feed is not shown as a valid empty archive', async (
   assert.equal(articlePath('/dashboard'),null);
   assert.equal(articlePath('/2026/01/story-1.html?bad=true'),null);
 });
+
+test('homepage cards fetch only the first summary page and never serialize article content', async () => {
+  const { loadRecentEditorialCards } = await import('../lib/blogger-archive');
+  const starts: number[] = [];
+  const cards = await loadRecentEditorialCards('fixture', (async (input: string | URL | Request) => {
+    const url = new URL(String(input));
+    starts.push(Number(url.searchParams.get('start-index')));
+    assert.equal(url.pathname, '/feeds/fixture/posts/summary');
+    assert.equal(url.searchParams.get('max-results'), '100');
+    const entry = inventory.slice(0,100).map(item => ({
+      ...item,
+      content: { $t: 'COMPLETE ARTICLE SHOULD NOT BE A CARD' },
+      'media$thumbnail': { url: 'https://blogger.googleusercontent.com/img/id/s72-c/photo.jpg' },
+    }));
+    return Response.json({ feed: { entry, 'openSearch$totalResults': { $t: '101' } } });
+  }) as typeof fetch);
+  assert.deepEqual(starts, [1]);
+  assert.equal(cards.length,50);
+  assert.equal(cards[0].title,titles[0]);
+  assert.equal(cards[0].images[0].url,'https://blogger.googleusercontent.com/img/id/s600/photo.jpg');
+  assert.doesNotMatch(JSON.stringify(cards),/COMPLETE ARTICLE/);
+});

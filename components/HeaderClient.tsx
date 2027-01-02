@@ -78,7 +78,12 @@ export default function HeaderClient({ categories, trending }: { categories: str
           <div className="w-full md:w-auto flex items-center justify-between flex-shrink-0">
             <Link href="/">
               <img 
-                src="/logo-senyum.png" 
+                src="/logo-senyum-small.webp"
+                srcSet="/logo-senyum-small.webp 240w, /logo-senyum-display.webp 480w"
+                sizes="(min-width: 768px) 212px, 170px"
+                width={480}
+                height={90}
+                decoding="async"
                 alt="Logo Senyum" 
                 className="h-8 md:h-10 w-auto object-contain cursor-pointer"
               />
@@ -169,7 +174,7 @@ export default function HeaderClient({ categories, trending }: { categories: str
 
           <div className="flex items-center space-x-2 text-[11px] md:text-xs font-bold text-gray-800 whitespace-nowrap">
             {(trending.length > 0 ? trending : categories.map(label => ({ path: categoryPath(label), title: label }))).map(item => (
-              <Link key={item.path} href={item.path} title={item.title}
+              <Link prefetch={false} key={item.path} href={item.path} title={item.title}
                 className="bg-orange-100/40 hover:bg-orange-100/70 px-3 md:px-4 py-1.5 rounded-full transition max-w-[220px] truncate">
                 {item.title}
               </Link>

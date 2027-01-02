@@ -1,6 +1,7 @@
 // Separate from lib/blogger.ts, which the existing Cloudflare build replaces
 // with a keyless public Blogger feed adapter. Category queries stay bounded:
 // one summary entry for the global label catalog; ten entries per category page.
+import { cache } from 'react';
 import { CATEGORY_LABELS } from './seo';
 
 const PUBLIC_BLOG_ID = '9179233071004791783';
@@ -41,14 +42,19 @@ async function readFeed(url: URL): Promise<PublicFeed> {
   return result.feed;
 }
 
-export async function getPopulatedCategories(): Promise<string[]> {
+let categoryCache: { expires: number; blogId: string; categories: string[] } | undefined;
+export const getPopulatedCategories = cache(async (): Promise<string[]> => {
+  const blogId = process.env.BLOGGER_BLOG_ID || process.env.BLOG_ID || PUBLIC_BLOG_ID;
+  if (categoryCache?.blogId === blogId && Date.now() < categoryCache.expires) return categoryCache.categories;
   // The feed-level catalog covers the whole blog, not just the returned entry.
   // Confirmed on the production feed with max-results=1.
   const feed = await readFeed(feedUrl('summary', 1));
   if (feed['openSearch$totalResults']?.$t === '0') return [];
   const labels = new Set((feed.category || []).map(category => category.term));
-  return CATEGORY_LABELS.filter(label => labels.has(label));
-}
+  const categories = CATEGORY_LABELS.filter(label => labels.has(label));
+  categoryCache = { categories, blogId, expires: Date.now() + 60_000 };
+  return categories;
+});
 
 export async function getCategoryPosts(label: string, page: number) {
   const start = (page - 1) * CATEGORY_PAGE_SIZE + 1;

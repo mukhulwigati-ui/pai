@@ -6,6 +6,8 @@ import Sidebar from '../../../components/Sidebar';
 import { getPosts } from '../../../lib/blogger';
 import { getCategoryPosts } from '../../../lib/blogger-categories';
 import Link from 'next/link';
+import EditorialImage from '@/components/EditorialImage';
+import { editorialImageSizes } from '@/lib/editorial-images';
 import type { Metadata } from 'next';
 import { categoryPath, decodeCategoryLabel, pageNumber, publicMetadata } from '../../../lib/seo';
 
@@ -56,9 +58,10 @@ export default async function CategoryPage({ params, searchParams }: CategoryPro
           <div className="grid grid-cols-1 gap-8">
             {paginatedPosts.length > 0 ? (
               paginatedPosts.map((post) => (
-                <Link href={new URL(post.url).pathname} key={post.id} className="group block flex gap-4 items-start">
+                <Link prefetch={false} href={new URL(post.url).pathname} key={post.id} className="group block flex gap-4 items-start">
                   <div className="w-1/3 aspect-video bg-gray-200 rounded-xl overflow-hidden shadow-xs flex-shrink-0">
-                    <img 
+                    <EditorialImage
+                      sizes={editorialImageSizes.category}
                       src={post.images?.[0]?.url || '/placeholder.jpg'} 
                       alt={post.title} 
                       className="w-full h-full object-cover group-hover:scale-105 transition duration-300"

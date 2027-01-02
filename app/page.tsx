@@ -10,6 +10,7 @@ import BeritaPilihan from '../components/BeritaPilihan';
 import CategoryBlocks from '../components/CategoryBlocks';
 import { getPosts } from '../lib/blogger';
 import { getRankedArticles } from '../lib/article-rankings';
+import { getRecentEditorialCards, type ArchivePost } from '../lib/blogger-archive';
 
 // ============================================================================
 // SITE CONFIG
@@ -47,9 +48,22 @@ export const metadata: Metadata = {
 // HOME PAGE
 // ============================================================================
 
+type EditorialCard = Pick<ArchivePost, 'id' | 'title' | 'url' | 'published' | 'labels' | 'images'>;
+
+async function getHomepageCards(): Promise<EditorialCard[]> {
+  const cards = await getRecentEditorialCards().catch(() => []);
+  if (cards.length && cards.every(card => card.images.length)) return cards;
+  return getPosts();
+}
+
 export default async function Home() {
-  // Ambil data langsung dari Blogger API melalui Server Component
-  const [allPosts, ranked] = await Promise.all([getPosts(), getRankedArticles()]);
+  // Public summary cards avoid downloading or sending entire article HTML.
+  // Blogger may omit a thumbnail in its summary; fall back to the current
+  // complete feed if any card has no image or the summary request fails.
+  const [allPosts, ranked] = await Promise.all([
+    getHomepageCards(),
+    getRankedArticles(),
+  ]);
 
   // Proteksi jika Blogger API gagal / mengembalikan data bukan array
   const safePosts = Array.isArray(allPosts) ? allPosts : [];
@@ -299,7 +313,9 @@ export default async function Home() {
             {/* VIDEO */}
             {/* ======================================================== */}
 
-            <VideoSection posts={safePosts} />
+            <VideoSection posts={safePosts.filter(post => post.labels?.includes('Video')).slice(0, 9).map(post => ({
+              id: post.id, url: post.url, title: post.title, labels: post.labels, images: post.images,
+            }))} />
 
             {/* ======================================================== */}
             {/* BERITA PILIHAN */}

@@ -1,5 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
+import EditorialImage from './EditorialImage';
+import { editorialImageSizes } from '@/lib/editorial-images';
 
 export default function CategoryBlocks({ posts = [] }: { posts: any[] }) {
   // Definisi kanal dan label yang terkait (Kapital sesuai dengan label di Blogger)
@@ -29,9 +31,10 @@ export default function CategoryBlocks({ posts = [] }: { posts: any[] }) {
 
               {/* Berita Headline Utama Kanal */}
               {headline && (
-                <Link href={new URL(headline.url).pathname} className="group cursor-pointer block mb-4">
+                <Link prefetch={false} href={new URL(headline.url).pathname} className="group cursor-pointer block mb-4">
                   <div className="w-full aspect-[16/10] bg-gray-100 rounded-2xl overflow-hidden shadow-xs">
-                    <img 
+                    <EditorialImage
+                      sizes={editorialImageSizes.sidebar}
                       src={headline.images?.[0]?.url || '/placeholder.jpg'} 
                       alt={headline.title} 
                       className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
@@ -49,7 +52,7 @@ export default function CategoryBlocks({ posts = [] }: { posts: any[] }) {
               {/* List Sub-Berita */}
               <div className="divide-y divide-gray-200/60 border-t border-gray-200/70">
                 {list.map((item) => (
-                  <Link href={new URL(item.url).pathname} key={item.id} className="py-3.5 block group">
+                  <Link prefetch={false} href={new URL(item.url).pathname} key={item.id} className="py-3.5 block group">
                     <h5 className="text-[13.5px] font-bold text-gray-900 leading-snug line-clamp-3 group-hover:text-orange-600 transition">
                       {item.title}
                     </h5>

@@ -1,7 +1,7 @@
-'use client';
-
 import React from 'react';
 import Link from 'next/link';
+import EditorialImage from './EditorialImage';
+import { editorialImageSizes } from '@/lib/editorial-images';
 import type { RankedPost } from '@/lib/blogger-archive';
 
 export default function HeroSection({ posts = [], ranked = [] }: { posts: any[]; ranked?: RankedPost[] }) {
@@ -45,9 +45,11 @@ export default function HeroSection({ posts = [], ranked = [] }: { posts: any[];
       
       {/* LEFT SIDE: HERO HEADLINE */}
       <div className="lg:col-span-2">
-        <Link href={getSafePath(headline.url)} className="block group">
+        <Link prefetch={false} href={getSafePath(headline.url)} className="block group">
           <div className="w-full h-64 md:h-[400px] bg-gray-200 rounded-2xl overflow-hidden relative shadow-xs">
-            <img 
+            <EditorialImage
+              priority
+              sizes={editorialImageSizes.hero}
               src={headline.images?.[0]?.url || '/placeholder.jpg'} 
               alt={headline.title} 
               className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
@@ -67,7 +69,7 @@ export default function HeroSection({ posts = [], ranked = [] }: { posts: any[];
         <div className="border-t border-gray-200/70 pt-4">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 divide-y md:divide-y-0 md:divide-x divide-gray-200/70">
             {subHeadlines.map((sh, index) => (
-              <Link href={getSafePath(sh.url)} key={sh.id} className={`block group ${index > 0 ? 'md:pl-4 pt-3 md:pt-0' : ''}`}>
+              <Link prefetch={false} href={getSafePath(sh.url)} key={sh.id} className={`block group ${index > 0 ? 'md:pl-4 pt-3 md:pt-0' : ''}`}>
                 <span className="text-xs text-gray-400 font-medium mb-1 block">
                   {getRelativeTime(sh.published)}
                 </span>
@@ -90,7 +92,7 @@ export default function HeroSection({ posts = [], ranked = [] }: { posts: any[];
         {/* Kontainer Box Utama dengan Pembatas Tinggi & Fitur Scroll Semat */}
         <div className="max-h-[460px] overflow-y-auto pr-2 divide-y divide-gray-100 scrollbar-thin scrollbar-thumb-gray-200 scrollbar-track-transparent">
           {finalTerpopuler.map((bt, index) => (
-            <Link href={getSafePath(bt.url)} key={bt.id || index} className="py-3.5 flex items-start space-x-4 block group border-b border-gray-100 last:border-none">
+            <Link prefetch={false} href={getSafePath(bt.url)} key={bt.id || index} className="py-3.5 flex items-start space-x-4 block group border-b border-gray-100 last:border-none">
               <span className="text-5xl font-black text-transparent [-webkit-text-stroke:1.5px_#f97316] leading-none pt-0.5 min-w-[55px] group-hover:[-webkit-text-stroke:1.5px_#ea580c] transition text-center font-sans">
                 {index + 1}
               </span>
