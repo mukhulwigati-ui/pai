@@ -4,7 +4,7 @@ const BLOGGER_IMAGE_HOST = 'blogger.googleusercontent.com';
 
 export const EDITORIAL_IMAGE_PLACEHOLDER = '/editorial-placeholder.svg';
 
-function bloggerVariant(original: string, width: number): string | undefined {
+function bloggerVariant(original: string, width: number, webp = false): string | undefined {
   try {
     const url = new URL(original);
     if (url.protocol !== 'https:' || url.hostname !== BLOGGER_IMAGE_HOST ||
@@ -12,7 +12,7 @@ function bloggerVariant(original: string, width: number): string | undefined {
     // Leave unrecognized URLs alone rather than risking a missing photo.
     // Known Blogger paths: /<image-id>/s1600/<filename>, /s600/, /s16000/.
     if (!/\/(?:s\d+|w\d+)(?=\/[^/]+$)/.test(url.pathname)) return;
-    url.pathname = url.pathname.replace(/\/(?:s\d+|w\d+)(?=\/[^/]+$)/, `/w${width}`);
+    url.pathname = url.pathname.replace(/\/(?:s\d+|w\d+)(?=\/[^/]+$)/, `/w${width}${webp ? '-rw' : ''}`);
     return url.href;
   } catch {
     return undefined;
@@ -31,6 +31,10 @@ export function editorialImageSources(original: string | undefined, widths: read
     original: fallback,
     src: src ?? fallback,
     srcSet: src && variants.length > 0 ? variants.join(', ') : undefined,
+    // The -rw variant is Blogger's native WebP output of the identical image.
+    // Keep the existing responsive JPEG/PNG source available for old browsers.
+    webpSrcSet: src && variants.length > 0 ? candidates.map(width =>
+      `${bloggerVariant(fallback, width, true)} ${width}w`).join(', ') : undefined,
   };
 }
 

@@ -27,3 +27,12 @@ test('Unrecognized URLs, other hosts, signed URLs, and existing local images sta
   }
   assert.equal(editorialImageSources(undefined,[320],320).src,EDITORIAL_IMAGE_PLACEHOLDER);
 });
+
+test('native WebP variants preserve every format fallback and size descriptor', () => {
+  const result = editorialImageSources(original, [960,320,640],640);
+  assert.equal(result.webpSrcSet,[320,640,960].map(w => original.replace('/s1600/',`/w${w}-rw/`) + ` ${w}w`).join(', '));
+  assert.equal(result.src, original.replace('/s1600/','/w640/'));
+  for (const src of ['https://cdn.example.com/img/s1600/photo.jpg', original+'?signed=1', '/logo-senyum.png', undefined]) {
+    assert.equal(editorialImageSources(src,[640],640).webpSrcSet,undefined);
+  }
+});

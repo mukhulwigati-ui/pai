@@ -6,6 +6,27 @@ const CARD_WIDTHS = [320, 480, 640, 960] as const;
 const HERO_WIDTHS = [480, 640, 960, 1280, 1600] as const;
 const SMALL_WIDTHS = [96, 160, 240, 320] as const;
 
+// Keep recovery separate so both load errors and a failed SSR image can use it.
+export function retryEditorialImage(image: HTMLImageElement, original: string) {
+  const webpSource = image.parentElement?.tagName === 'PICTURE'
+    ? image.parentElement.querySelector('source[type="image/webp"]') : null;
+  if (webpSource?.hasAttribute('srcset')) {
+    // Disabling only the failed WebP source lets the native picture element
+    // select the already-present responsive original-format candidates.
+    const failedWebp = !image.currentSrc || /\/w\d+-rw\//.test(image.currentSrc);
+    webpSource.removeAttribute('srcset');
+    if (failedWebp) return;
+  }
+  if (image.getAttribute('srcset')) {
+    image.removeAttribute('srcset');
+    image.removeAttribute('sizes');
+    image.src = original;
+  } else if (image.getAttribute('src') !== EDITORIAL_IMAGE_PLACEHOLDER &&
+    !image.src.endsWith(EDITORIAL_IMAGE_PLACEHOLDER)) {
+    image.src = EDITORIAL_IMAGE_PLACEHOLDER;
+  }
+}
+
 export default function EditorialImage({ src, alt, className, sizes, priority = false, small = false }: {
   src?: string;
   alt: string;
@@ -17,20 +38,10 @@ export default function EditorialImage({ src, alt, className, sizes, priority = 
   const sources = editorialImageSources(src === '/placeholder.jpg' ? undefined : src,
     small ? SMALL_WIDTHS : priority ? HERO_WIDTHS : CARD_WIDTHS,
     small ? 160 : 640);
-  function retry(image: HTMLImageElement) {
-    if (image.getAttribute('srcset')) {
-      image.removeAttribute('srcset');
-      image.removeAttribute('sizes');
-      image.src = sources.original;
-    } else if (image.getAttribute('src') !== EDITORIAL_IMAGE_PLACEHOLDER &&
-      !image.src.endsWith(EDITORIAL_IMAGE_PLACEHOLDER)) {
-      image.src = EDITORIAL_IMAGE_PLACEHOLDER;
-    }
-  }
   // The aspect-ratio wrapper already reserves the exact rendered card geometry.
-  // If a generated CDN size is unavailable, retry the unchanged original.
+  // If a WebP or generated CDN size fails, retain responsive originals and the unchanged photo.
   // eslint-disable-next-line @next/next/no-img-element
-  return <img
+  const image = <img
     src={sources.src}
     srcSet={sources.srcSet}
     sizes={sources.srcSet ? sizes : undefined}
@@ -39,10 +50,23 @@ export default function EditorialImage({ src, alt, className, sizes, priority = 
     loading={priority ? 'eager' : 'lazy'}
     fetchPriority={priority ? 'high' : undefined}
     decoding="async"
-    onError={event => retry(event.currentTarget)}
+    onError={event => retryEditorialImage(event.currentTarget, sources.original)}
     ref={image => {
       // An SSR-emitted image may fail before React attaches the error handler.
-      if (image?.complete && image.naturalWidth === 0) retry(image);
+      if (image?.complete && image.naturalWidth === 0) retryEditorialImage(image, sources.original);
     }}
   />;
+
+  if (!sources.webpSrcSet) return image;
+  return <>
+    {/* React suppresses its automatic img preload in a picture. Preload just
+        the matching WebP candidates for the visible hero; no JPEG double-load.
+        Browsers unable to decode WebP skip this link and use the img srcset. */}
+    {priority && <link rel="preload" as="image" type="image/webp"
+      imageSrcSet={sources.webpSrcSet} imageSizes={sizes} fetchPriority="high" />}
+    <picture className="block w-full h-full">
+      <source type="image/webp" srcSet={sources.webpSrcSet} sizes={sizes} />
+      {image}
+    </picture>
+  </>;
 }
